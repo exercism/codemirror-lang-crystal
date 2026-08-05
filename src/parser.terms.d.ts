@@ -4,6 +4,7 @@
 export declare const LineComment: number
 export declare const MacroControl: number
 export declare const MacroExpStart: number
+export declare const SplicedMacroStart: number
 export declare const MacroExpEnd: number
 export declare const AsmBody: number
 export declare const Heredoc: number
