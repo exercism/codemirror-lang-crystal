@@ -41,7 +41,7 @@ delimiter, operator methods, `begin` blocks with their rescue and ensure, and
 blocks in both spellings.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 96.35% of files parse with no error node. What is left is a
+people depend on, 96.92% of files parse with no error node. What is left is a
 long tail: no shape in it costs more than a handful of files, and the ones
 worth naming are under *What the tree does not say* below.
 
@@ -119,6 +119,12 @@ block to `foo` rather than to `each`, whose block the `&.` already is. Both
 readings want a brace where the brace stands, so this one arrives as its own
 token as well, and only the inner call may take it. `do` is the same block
 written the other way and is settled the same way.
+
+**A path goes on where it was written.** `def f : String` ends at the end of
+its line, so the `::JWT.encode` on the next one begins a statement rather than
+continuing the name of the type returned. This grammar skips newlines, so the
+colons that carry a path on are marked in front, and the mark is only made on
+the line the path began on.
 
 **A newline ends a statement.** `x = 1` followed by `if y` is two statements;
 `x = 1 if y` is one. `rescue` splits the same way. So does the end of an

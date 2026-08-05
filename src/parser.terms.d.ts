@@ -41,6 +41,7 @@ export declare const BlockAmp: number
 export declare const FieldName: number
 export declare const SelfWord: number
 export declare const TypeComma: number
+export declare const pathContinues: number
 export declare const sameLine: number
 export declare const ModIf: number
 export declare const ModUnless: number

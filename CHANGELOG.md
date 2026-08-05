@@ -19,4 +19,4 @@ macros are a program about the program, and a `lib` is C. The README says what
 that came to.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 96.35% of files parse with no error node.
+people depend on, 96.92% of files parse with no error node.

@@ -261,7 +261,10 @@ TypeParameter { "*"? Constant }
 
 Superclass { "<" type }
 
-constantPath { "::"? Constant | constantPath !member "::" (Constant | MacroExpression) }
+constantPath {
+  "::"? Constant |
+  constantPath !member pathContinues "::" (Constant | MacroExpression)
+}
 
 // ── C bindings ────────────────────────────────────────────────────────────────
 
@@ -716,7 +719,7 @@ keywordName {
 
 @external tokens comments from "./tokens" { LineComment }
 
-@external tokens lineMarks from "./tokens" { sameLine }
+@external tokens lineMarks from "./tokens" { pathContinues, sameLine }
 
 @external tokens macros from "./tokens" {
   MacroControl, MacroExpStart, MacroExpEnd, SplicedMacroStart

@@ -40,6 +40,7 @@ import {
   FieldName,
   SelfWord,
   TypeComma,
+  pathContinues,
   sameLine,
   ModIf,
   ModUnless,
@@ -626,7 +627,15 @@ const modifiers: Array<[string, number]> = [
 /// next to each other.
 export const lineMarks = new ExternalTokenizer(
   (input: InputStream, stack: Stack) => {
-    if (atLineStart(input) || !stack.canShift(sameLine)) return
+    if (atLineStart(input)) return
+    // A path goes on where it was written, so `def f : String` ends at the end
+    // of its line and the `::JWT` on the next one begins a statement. Without
+    // the mark the two are one name, and the call after it has nowhere to go.
+    if (input.next == Ch.Colon && input.peek(1) == Ch.Colon &&
+        stack.canShift(pathContinues)) {
+      return input.acceptToken(pathContinues)
+    }
+    if (!stack.canShift(sameLine)) return
     if (startsAnArgument(input)) input.acceptToken(sameLine)
   },
   {contextual: true}
