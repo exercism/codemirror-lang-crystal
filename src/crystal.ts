@@ -45,7 +45,7 @@ export const crystalLanguage = LRLanguage.define({
       indentNodeProp.add({
         [worded]: bodyIndent,
         [clauses]: context => context.baseIndent + context.unit,
-        "BraceBlock HashLiteral Interpolation MacroExpression": delimitedIndent({closing: "}"}),
+        "BraceBlock ImplicitBlock HashLiteral Interpolation MacroExpression": delimitedIndent({closing: "}"}),
         "ParameterList ArgumentList FunParameters ParenthesizedExpression":
           delimitedIndent({closing: ")"}),
         "ArrayLiteral Annotation": delimitedIndent({closing: "]"}),
@@ -53,7 +53,7 @@ export const crystalLanguage = LRLanguage.define({
       }),
       foldNodeProp.add({
         [foldable]: foldInside,
-        "BraceBlock HashLiteral MacroExpression": foldInside,
+        "BraceBlock ImplicitBlock HashLiteral MacroExpression": foldInside,
         ArrayLiteral: foldInside
       }),
       styleTags({

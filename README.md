@@ -41,7 +41,7 @@ delimiter, operator methods, `begin` blocks with their rescue and ensure, and
 blocks in both spellings.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 95.56% of files parse with no error node. What is left is a
+people depend on, 96.23% of files parse with no error node. What is left is a
 long tail: no shape in it costs more than a handful of files, and the ones
 worth naming are under *What the tree does not say* below.
 
@@ -105,6 +105,19 @@ the second colon is looked at before the first is believed.
 **A comma may belong to a type.** `&block : String, Int32 -> Nil` takes two
 arguments where the parameter list it stands in takes one. Crystal settles it
 by looking at whether a type follows the comma, and so does this.
+
+**A comma may be the last one.** Every list in the language may be written with
+a comma after its last thing, and `[foo "a",]` hands the call one argument
+where `[foo "a", b]` hands it two. Which of the two this is cannot be known
+until the bracket, one token further on than a parser reads, so the comma in
+front of something that closes arrives as a token of its own. What the parser
+skips the look ahead skips too, or the comma of `{% for … %} x, {% end %})`
+would be an ordinary one promising an argument the parenthesis never delivers.
+
+**A block belongs to the innermost call.** `each(&.foo { |x| x })` gives the
+block to `foo` rather than to `each`, whose block the `&.` already is. Both
+readings want a brace where the brace stands, so this one arrives as its own
+token as well, and only the inner call may take it.
 
 **A newline ends a statement.** `x = 1` followed by `if y` is two statements;
 `x = 1 if y` is one. `rescue` splits the same way. So does the end of an

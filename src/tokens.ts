@@ -20,6 +20,8 @@ import {
   RegexStart,
   RegexEnd,
   BlockBrace,
+  ImplicitBlockBrace,
+  LastComma,
   LiteralBrace,
   ParamParen,
   ArgParen,
@@ -718,6 +720,33 @@ function continuesAnOperator(input: InputStream) {
   return false
 }
 
+// Whether what stands after this comma closes the list it is in. Block
+// parameters close on a bar and every other list on a bracket of some kind,
+// and everything the parser skips is skipped here too: the blank lines, the
+// comments, the line continuations, and the macro directives, which is what
+// makes the comma of `{% for … %} x, {% end %} )` the last one.
+function closesAfter(input: InputStream) {
+  let pos = 1
+  for (;;) {
+    const ch = input.peek(pos)
+    if (isSpace(ch)) {
+      pos++
+    } else if (ch == Ch.Backslash && input.peek(pos + 1) == Ch.Newline) {
+      pos += 2
+    } else if (ch == Ch.Hash) {
+      while (input.peek(pos) != Ch.Newline && input.peek(pos) != Ch.EOF) pos++
+    } else if (ch == Ch.BraceL && input.peek(pos + 1) == Ch.Percent) {
+      pos += 2
+      while (input.peek(pos) != Ch.EOF &&
+             !(input.peek(pos) == Ch.Percent && input.peek(pos + 1) == Ch.BraceR)) pos++
+      if (input.peek(pos) == Ch.EOF) return false
+      pos += 2
+    } else {
+      return ch == Ch.ParenR || ch == Ch.BracketR || ch == Ch.BraceR || ch == Ch.Pipe
+    }
+  }
+}
+
 // A type may begin with a constant, a brace, a parenthesis, an underscore, a
 // splat, the arrow of a proc or the colons of a rooted path. A hash key may
 // begin with none of them.
@@ -842,6 +871,15 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
     }
   }
 
+  // A comma in front of something that closes is the last one, and every list
+  // in the language allows it there. Telling it apart from an ordinary comma
+  // is what lets `[foo "a",]` end the call at the comma rather than wait for
+  // the argument the comma promises, which is a promise the bracket breaks.
+  if (input.next == Ch.Comma && stack.canShift(LastComma) && closesAfter(input)) {
+    input.advance()
+    return input.acceptToken(LastComma)
+  }
+
   // `&->foo` hands a method over as a block. Read as one token the ampersand
   // and the dash would wrap a subtraction instead.
   if (input.next == Ch.Amp && input.peek(1) == Ch.Dash && input.peek(2) == Ch.Greater &&
@@ -947,7 +985,14 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
     }
     // A block belongs to the call it was written after, and a brace that opens
     // a line was written after nothing.
-    if (!stack.canShift(BlockBrace) || atLineStart(input)) return
+    if (atLineStart(input)) return
+    // Where a `&.` names the call, that call takes the block: the one it was
+    // handed to has no slot left for it.
+    if (stack.canShift(ImplicitBlockBrace)) {
+      input.advance()
+      return input.acceptToken(ImplicitBlockBrace)
+    }
+    if (!stack.canShift(BlockBrace)) return
     input.advance()
     return input.acceptToken(BlockBrace)
   }
