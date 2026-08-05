@@ -129,12 +129,21 @@ function matches(input: InputStream, word: string) {
   return true
 }
 
+// The character the stream stands on. It is a number, but comparing it against
+// one of the codes above narrows it to that code, and nothing tells TypeScript
+// that `advance()` moves it on. So a loop that guarded on one character and
+// then reads the next is read as comparing a constant against a constant.
+// Every such read goes through here, where the type is as wide as the value.
+function code(input: InputStream): number {
+  return input.next
+}
+
 // ── Comments ──────────────────────────────────────────────────────────────────
 
 /// `#` runs to the end of the line, and is the only comment Crystal has.
 export const comments = new ExternalTokenizer((input: InputStream) => {
   if (input.next != Ch.Hash) return
-  while (input.next != Ch.EOF && input.next != Ch.Newline) input.advance()
+  while (code(input) != Ch.EOF && code(input) != Ch.Newline) input.advance()
   input.acceptToken(LineComment)
 })
 
@@ -195,7 +204,7 @@ export const assembly = new ExternalTokenizer((input: InputStream, stack: Stack)
   if (input.next != Ch.ParenL || !stack.canShift(AsmBody)) return
   let depth = 0
   for (;;) {
-    if (input.next == Ch.EOF) return
+    if (code(input) == Ch.EOF) return
     if (input.next == Ch.ParenL) depth++
     else if (input.next == Ch.ParenR && --depth == 0) {
       input.advance()
@@ -394,11 +403,11 @@ export const strings = new ExternalTokenizer((input: InputStream, stack: Stack) 
   // piece, because what it holds is a shell's business rather than Crystal's.
   if (input.next == Ch.Backtick) {
     input.advance()
-    while (input.next != Ch.EOF && input.next != Ch.Backtick) {
-      if (input.next == Ch.Backslash) input.advance()
+    while (code(input) != Ch.EOF && code(input) != Ch.Backtick) {
+      if (code(input) == Ch.Backslash) input.advance()
       input.advance()
     }
-    if (input.next == Ch.Backtick) input.advance()
+    if (code(input) == Ch.Backtick) input.advance()
     return input.acceptToken(PercentLiteral)
   }
 
@@ -557,7 +566,7 @@ export const regexes = new ExternalTokenizer((input: InputStream, stack: Stack) 
 
   if (stack.canShift(RegexEnd)) {
     input.advance()
-    while (input.next != Ch.EOF && input.next < 128 && isWordChar(input.next)) input.advance()
+    while (code(input) != Ch.EOF && code(input) < 128 && isWordChar(code(input))) input.advance()
     return input.acceptToken(RegexEnd)
   }
 
