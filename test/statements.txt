@@ -1,0 +1,151 @@
+# A method with a typed parameter and a return type
+
+def greet(name : String) : String
+  "hi #{name}"
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),ParameterList(ParamParen,Parameter(ParameterName(Identifier),TypeColon,TypeName(Constant)),")"),ReturnType(TypeColon,TypeName(Constant)),BodyWithRescue(ExpressionStatement(String(StringStart,StringContent,Interpolation(InterpolationStart,ExpressionStatement(Identifier),"}"),StringEnd))),end))
+
+# A class with a superclass, a type parameter and an instance variable
+
+class Stack(T) < Base
+  @items : Array(T)
+end
+
+==>
+
+Program(ClassDefinition(class,Constant,TypeParameters(ParamParen,TypeParameter(Constant),")"),Superclass("<",TypeName(Constant)),BodyWithRescue(ExpressionStatement(TypeDeclaration(InstanceVariable,TypeColon,GenericType(TypeName(Constant),TypeParen,TypeName(Constant),")")))),end))
+
+# A method defined on the type itself
+
+def self.build(x)
+  new(x)
+end
+
+==>
+
+Program(SingletonMethodDefinition(def,self,".",MethodName(Identifier),ParameterList(ParamParen,Parameter(ParameterName(Identifier)),")"),BodyWithRescue(ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,Identifier,")")))),end))
+
+# An abstract method has no body
+
+abstract def area : Float64
+
+==>
+
+Program(AbstractDefinition(abstract,AbstractMethod(def,MethodName(Identifier),ReturnType(TypeColon,TypeName(Constant)))))
+
+# A private method
+
+private def helper
+end
+
+==>
+
+Program(VisibilityStatement(private,MethodDefinition(def,MethodName(Identifier),BodyWithRescue,end)))
+
+# A struct, an enum and an annotation
+
+@[Flags]
+enum Colour : UInt8
+  Red = 1
+end
+
+==>
+
+Program(Annotation(AnnotationStart,Constant,"]"),EnumDefinition(enum,Constant,TypeColon,TypeName(Constant),Body(ExpressionStatement(Assignment(Constant,"=",Integer))),end))
+
+# A case that matches on type
+
+case value
+in Int32 then 1
+in String then 2
+end
+
+==>
+
+Program(ExpressionStatement(CaseStatement(case,Identifier,InClause(in,Constant,then,Body(ExpressionStatement(Integer))),InClause(in,Constant,then,Body(ExpressionStatement(Integer))),end)))
+
+# A case that calls a method on the value it is given
+
+case value
+when .nil? then 0
+end
+
+==>
+
+Program(ExpressionStatement(CaseStatement(case,Identifier,WhenClause(when,ImplicitCall(".",Identifier),then,Body(ExpressionStatement(Integer))),end)))
+
+# Rescue binds the error to a name and a type
+
+begin
+  run
+rescue error : IO::Error
+  0
+ensure
+  close
+end
+
+==>
+
+Program(ExpressionStatement(BeginStatement(begin,BodyWithRescue(ExpressionStatement(Identifier),RescueClause(RescueWord,TypeDeclaration(Identifier,TypeColon,TypeName(Constant,"::",Constant)),Body(ExpressionStatement(Integer))),EnsureClause(ensure,Body(ExpressionStatement(Identifier)))),end)))
+
+# A modifier trails the statement it decides about
+
+puts x if ready
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,Identifier),ModIf,Identifier))
+
+# An alias names a type
+
+alias Callback = Int32 -> String
+
+==>
+
+Program(AliasStatement(alias,Constant,"=",ProcType(TypeName(Constant),"->",TypeName(Constant))))
+
+# A block parameter takes its argument types bare
+
+def each(&block : String, Int32 -> Nil)
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),ParameterList(ParamParen,BlockParameter("&",ParameterName(Identifier),TypeColon,BareProcType(TypeName(Constant),TypeComma,TypeName(Constant),"->",TypeName(Constant))),")"),BodyWithRescue,end))
+
+# A field may be called after a word the language spells out
+
+property end : Int32
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,TypeDeclaration(FieldName,TypeColon,TypeName(Constant)))))
+
+# Self is nilable like anything else
+
+x : self?
+
+==>
+
+Program(ExpressionStatement(TypeDeclaration(Identifier,TypeColon,NilableType(SelfType(SelfWord),TypeQuestion))))
+
+# A lib function may take as many arguments as it likes
+
+lib L
+  fun f(a : Int, ...) : Int
+end
+
+==>
+
+Program(LibDefinition(lib,Constant,LibBody(FunDeclaration(fun,Identifier,FunParameters(ParamParen,Parameter(ParameterName(Identifier),TypeColon,TypeName(Constant)),",",Variadic(EndlessRangeOp),")"),ReturnType(TypeColon,TypeName(Constant)))),end))
+
+# A call written without parentheses hands over the whole of its argument
+
+foo a + b
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,BinaryExpression(Identifier,"+",Identifier))))

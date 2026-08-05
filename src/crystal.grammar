@@ -1,0 +1,796 @@
+// Crystal grammar for the Lezer parser system.
+//
+// Crystal borrows Ruby's surface and puts a static type language underneath it,
+// so this grammar started as the one in @codincod/codemirror-lang-ruby and had
+// three things added that Ruby has no need for.
+//
+// **Types are their own language.** `x : Int32`, `Array(String?)`,
+// `(Int32, String) -> Bool` and `Foo::Bar*` are read by rules of their own,
+// reached from the places a type may stand: after a colon, inside a generic,
+// after `of`, `as`, `alias` and `uninitialized`. Reading them as expressions
+// would work until the first `?`, which an expression reads as a ternary.
+//
+// **A macro is a program about the program.** `{{ … }}` holds an expression and
+// is parsed as one. `{% … %}` holds a directive, is written between the
+// statements it decides about rather than around them, and is skipped like a
+// comment; see the note in tokens.ts.
+//
+// **A `lib` is C.** Inside one, `fun` declares rather than defines, a struct
+// holds fields and nothing else, and `type` names a type. They are their own
+// statements so that a body with no `end` cannot be confused with one that has
+// yet to be closed.
+//
+// What Ruby needed and Crystal does not: `=begin` comments, `__END__`, `?c`
+// character literals, `defined?`, `undef`, `redo`, `retry`, `for`, numbered
+// block parameters, singleton classes, heredocs opened without a dash, and the
+// words `and`, `or` and `not`, which Crystal spells `&&`, `||` and `!` and
+// leaves free to be method names.
+// `'a'` is a character rather than a string, and every one of Ruby's lexer
+// problems that is still here is still here for the same reason.
+
+@precedence {
+  member @left,
+  call,
+  index,
+  typeSuffix,
+  typeGeneric,
+  unary,
+  pow @right,
+  mul @left,
+  add @left,
+  prefix,
+  shift @left,
+  band @left,
+  bor @left,
+  typeUnion @left,
+  cmp @left,
+  equal @left,
+  and @left,
+  or @left,
+  range @left,
+  typeProc @right,
+  ternary @right,
+  rescueMod @left,
+  assign @right,
+  rocket,
+  command,
+  block,
+  modifier,
+  statement
+}
+
+@top Program { statement* }
+
+@skip { space | LineComment | MacroControl | HeredocBody | LineContinuation }
+
+// ── Statements ────────────────────────────────────────────────────────────────
+
+statement {
+  MethodDefinition |
+  SingletonMethodDefinition |
+  MacroDefinition |
+  ClassDefinition |
+  StructDefinition |
+  ModuleDefinition |
+  EnumDefinition |
+  AnnotationDefinition |
+  LibDefinition |
+  FunDefinition |
+  AbstractDefinition |
+  VisibilityStatement |
+  AliasStatement |
+  WhileStatement |
+  UntilStatement |
+  Annotation |
+  ExpressionStatement |
+  ";"
+}
+
+ExpressionStatement { expressionList modifierClause* }
+
+expressionList { listItem ("," listItem)* }
+
+listItem { SplatExpression | HashEntry | TypeDeclaration | BeginlessRange | expression }
+
+modifierClause {
+  !modifier (ModIf | ModUnless | ModWhile | ModUntil) expression
+}
+
+Body { statement* }
+
+BodyWithRescue { statement* RescueClause* ElseClause? EnsureClause? }
+
+IfStatement { kw<"if"> expression kw<"then">? Body ElsifClause* ElseClause? kw<"end"> }
+
+ElsifClause { kw<"elsif"> expression kw<"then">? Body }
+
+ElseClause { kw<"else"> Body }
+
+UnlessStatement { kw<"unless"> expression kw<"then">? Body ElseClause? kw<"end"> }
+
+WhileStatement { kw<"while"> expression Body kw<"end"> }
+
+UntilStatement { kw<"until"> expression Body kw<"end"> }
+
+CaseStatement {
+  kw<"case"> expression? (WhenClause+ | InClause+) ElseClause? kw<"end">
+}
+
+SelectStatement { kw<"select"> WhenClause+ ElseClause? kw<"end"> }
+
+WhenClause { kw<"when"> whenValue ("," whenValue)* kw<"then">? Body }
+
+InClause { kw<"in"> whenValue ("," whenValue)* kw<"then">? Body }
+
+whenValue { ImplicitCall | SplatExpression | expression }
+
+BeginStatement { kw<"begin"> BodyWithRescue kw<"end"> }
+
+RescueClause {
+  RescueWord (!statement expressionList)? kw<"then">? Body
+}
+
+EnsureClause { kw<"ensure"> Body }
+
+// `alias Name = Type` names a type. Ruby's two-name `alias` is a different
+// statement that Crystal does not have.
+AliasStatement { kw<"alias"> constantPath "=" (BareProcType | type) }
+
+VisibilityStatement { (kw<"private"> | kw<"protected">) statement }
+
+// `abstract` stands in front of the three things that may be left unfinished.
+// An abstract method is the only definition in the language with no `end`.
+AbstractDefinition {
+  kw<"abstract"> (ClassDefinition | StructDefinition | AbstractMethod)
+}
+
+AbstractMethod {
+  kw<"def"> (singletonTarget ".")? MethodName (!call ParameterList)? ReturnType?
+}
+
+// ── Definitions ───────────────────────────────────────────────────────────────
+
+MethodDefinition {
+  kw<"def"> MethodName (!call ParameterList)? ReturnType? Forall? BodyWithRescue kw<"end">
+}
+
+SingletonMethodDefinition {
+  kw<"def"> singletonTarget "." MethodName
+  (!call ParameterList)? ReturnType? Forall? BodyWithRescue kw<"end">
+}
+
+singletonTarget { kw<"self"> | Constant | Identifier | InstanceVariable }
+
+MacroDefinition {
+  kw<"macro"> MethodName (!call ParameterList)? Body kw<"end">
+}
+
+ReturnType { TypeColon type }
+
+Forall { ekw<"forall"> Constant ("," Constant)* }
+
+MethodName { callName | SetterName | operatorMethodName | MacroName }
+
+// A name a macro spells out may end in the question mark the method it
+// defines is asked for by.
+MacroName { MacroExpression TypeQuestion? }
+
+callName { Identifier | Constant | keywordName }
+
+operatorMethodName {
+  CompareOp | EqualOp | BitOp | ShiftOp | MatchOp | PowOp | UnaryOp | WrapOp |
+  IndexName | "!" | "<" | ">" | "&" | "|" | "^" | "*" | "%" | "/" | FloorDiv |
+  "+" | "-" | UnaryMethodName
+}
+
+// `-@` names the method behind a unary minus. It is two tokens rather than one
+// so that the `-` of `-@x` is still a minus and the `@x` still a variable.
+UnaryMethodName { ("+" | "-" | "~") "@" }
+
+IndexName { "[" "]" (!member ("=" | "?"))? }
+
+ParameterList { ParamParen (parameter ("," parameter)*)? ","? ")" }
+
+parameter {
+  BlockParameter | SplatParameter | DoubleSplatParameter |
+  DestructuredParameter | Parameter | Variadic | MacroExpression
+}
+
+// A parameter may be given a name to be called by that is not the name it is
+// known by inside the method, and an instance variable stands in for both a
+// parameter and the assignment that would have followed it.
+Parameter {
+  Annotation* ExternalName? ParameterName (TypeColon type)? (!assign "=" expression)?
+}
+
+ParameterName { Identifier | InstanceVariable | ClassVariable }
+
+ExternalName { Identifier | String }
+
+// A method that takes as many arguments as it likes may say what all of them
+// are at once, and `*U` is the tuple of them rather than one of them.
+SplatParameter { "*" (ParameterName (TypeColon (SplatType | type))?)? }
+
+DoubleSplatParameter { "**" (ParameterName (TypeColon type)?)? }
+
+BlockParameter { "&" (ParameterName)? (TypeColon (BareProcType | type))? }
+
+DestructuredParameter {
+  ParamParen (ParameterName | Underscore) ("," (ParameterName | Underscore))* ")"
+}
+
+// A lib function that takes as many arguments as it likes says so with the
+// same three dots a range is written with, and no range may stand where this
+// does. The dots stand in front of the closing parenthesis, which is where a
+// range with no end is written too, so both spellings arrive here.
+Variadic { RangeOp | EndlessRangeOp }
+
+ClassDefinition {
+  kw<"class"> definitionName TypeParameters? Superclass? BodyWithRescue kw<"end">
+}
+
+StructDefinition {
+  kw<"struct"> definitionName TypeParameters? Superclass? BodyWithRescue kw<"end">
+}
+
+ModuleDefinition {
+  kw<"module"> definitionName TypeParameters? BodyWithRescue kw<"end">
+}
+
+EnumDefinition {
+  kw<"enum"> definitionName (TypeColon type)? Body kw<"end">
+}
+
+AnnotationDefinition { kw<"annotation"> definitionName Body kw<"end"> }
+
+// A macro may say what a type is called, and every definition that names one
+// takes the name from it.
+definitionName { constantPath | MacroExpression }
+
+TypeParameters { ParamParen TypeParameter ("," TypeParameter)* ")" }
+
+TypeParameter { "*"? Constant }
+
+Superclass { "<" type }
+
+constantPath { "::"? Constant | constantPath !member "::" (Constant | MacroExpression) }
+
+// ── C bindings ────────────────────────────────────────────────────────────────
+
+LibDefinition { kw<"lib"> definitionName LibBody kw<"end"> }
+
+LibBody { libStatement* }
+
+libStatement {
+  FunDeclaration |
+  TypeDefinition |
+  AliasStatement |
+  StructDefinition |
+  UnionDefinition |
+  EnumDefinition |
+  Annotation |
+  ExpressionStatement |
+  ";"
+}
+
+// Inside a `lib` a `fun` declares a function that C already has. At the top
+// level the same word defines one for C to call, and that one has a body.
+FunDeclaration {
+  kw<"fun"> funName ("=" funName)? (!call FunParameters)? ReturnType?
+}
+
+FunDefinition {
+  kw<"fun"> funName ("=" funName)? (!call FunParameters)? ReturnType?
+  BodyWithRescue kw<"end">
+}
+
+funName { Identifier | Constant | String | keywordName | MacroExpression }
+
+FunParameters { ParamParen (funParameter ("," funParameter)*)? ","? ")" }
+
+funParameter { Parameter | Variadic | type }
+
+TypeDefinition { ekw<"type"> Constant "=" (BareProcType | type) }
+
+// `union` stays a word the grammar takes out of the identifier token. Handed
+// back as a name it would also be one where a C union is declared, and a body
+// read as a name apiece closes the `lib` around it at the wrong `end`.
+UnionDefinition { kw<"union"> definitionName Body kw<"end"> }
+
+Annotation { AnnotationStart constantPath AnnotationArguments? "]" }
+
+AnnotationArguments { "(" (argument ("," argument)*)? ","? ")" }
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+// Everywhere a type may stand it is read by these rules rather than as an
+// expression. `?` is what makes that necessary: `Int32?` is a type and `a ? b`
+// is a question, and nothing but the position tells them apart.
+type { unionType | ProcType }
+
+// Everything a proc type may take an argument of, which is everything but
+// another proc type: the arrow in `String, Int32 -> Bool` belongs to the whole
+// rather than to the type standing nearest it.
+unionType {
+  TypeName |
+  GenericType |
+  NilableType |
+  PointerType |
+  StaticArrayType |
+  UnionType |
+  TupleType |
+  NamedTupleType |
+  ParenthesizedType |
+  MetaclassType |
+  TypeofType |
+  UnderscoreType |
+  SelfType |
+  Nil |
+  MacroExpression
+}
+
+TypeName { constantPath }
+
+// The parenthesis that holds a generic's arguments is its own token, because
+// `record T, x : Array(Type), y : Int32` puts a name that could be called in
+// front of one, and an argument list would swallow it.
+GenericType { TypeName !typeGeneric TypeParen typeArgument ("," typeArgument)* ","? ")" }
+
+typeArgument { NamedTypeArgument | type | Integer | SplatType }
+
+NamedTypeArgument { Label type }
+
+SplatType { "*" type }
+
+NilableType { unionType !typeSuffix TypeQuestion }
+
+PointerType { unionType !typeSuffix ("*" | PowOp) }
+
+StaticArrayType { unionType !typeSuffix TypeBracket (Integer | TypeName) "]" }
+
+UnionType { unionType !typeUnion "|" unionType }
+
+// A proc type that takes more than one argument puts them in parentheses,
+// unless it stands where BareProcType below is allowed to take the commas.
+ProcType {
+  unionType !typeProc "->" (sameLine !typeProc type)? |
+  "->" (sameLine !typeProc type)?
+}
+
+// Crystal writes a proc type's arguments bare where nothing else wants the
+// comma: after the `&` of a block parameter, and after the `=` of an alias.
+// The comma is a token of its own there, told from the one that separates
+// parameters by what stands after it.
+BareProcType { unionType (TypeComma unionType)+ !typeProc "->" (sameLine !typeProc type)? }
+
+TupleType { "{" type ("," type)* ","? "}" }
+
+NamedTupleType { "{" Label type ("," Label type)* ","? "}" }
+
+ParenthesizedType { "(" type ("," type)* ","? ")" }
+
+MetaclassType { unionType !typeSuffix "." kw<"class"> }
+
+TypeofType { ekw<"typeof"> "(" expression ("," expression)* ")" }
+
+UnderscoreType { Underscore }
+
+SelfType { kw<"self"> | SelfWord }
+
+// ── Expressions ───────────────────────────────────────────────────────────────
+
+expression {
+  Identifier |
+  Constant |
+  InstanceVariable |
+  ClassVariable |
+  GlobalVariable |
+  Underscore |
+  MacroVariable |
+  Integer |
+  Float |
+  String |
+  PercentLiteral |
+  Symbol |
+  Regex |
+  Heredoc |
+  Char |
+  ArrayLiteral |
+  HashLiteral |
+  Boolean |
+  Nil |
+  SelfExpression |
+  SuperExpression |
+  IfStatement |
+  UnlessStatement |
+  CaseStatement |
+  SelectStatement |
+  BeginStatement |
+  SpecialConstant |
+  MacroExpression |
+  ParenthesizedExpression |
+  MethodCall |
+  TypedCollection |
+  IndexExpression |
+  MemberExpression |
+  ScopeExpression |
+  RootScope |
+  NilableValue |
+  Assignment |
+  OperatorAssignment |
+  BinaryExpression |
+  UnaryExpression |
+  RangeExpression |
+  TernaryExpression |
+  RescueModifier |
+  ProcLiteral |
+  ProcPointer |
+  YieldExpression |
+  WithExpression |
+  ReturnStatement |
+  BreakStatement |
+  NextStatement |
+  RestrictionExpression |
+  SizeofExpression |
+  OffsetofExpression |
+  PointerofExpression |
+  TypeofExpression |
+  UninitializedExpression |
+  AsmExpression
+}
+
+SelfExpression { kw<"self"> }
+
+SuperExpression { kw<"super"> (!statement (ArgumentList | commandArguments))? }
+
+Boolean { kw<"true"> | kw<"false"> }
+
+Nil { kw<"nil"> }
+
+SpecialConstant { kw<"__FILE__"> | kw<"__LINE__"> | kw<"__DIR__"> | kw<"__END_LINE__"> }
+
+ParenthesizedExpression { "(" statement* ")" }
+
+ArrayLiteral { "[" (argument ("," argument)*)? ","? "]" (ekw<"of"> type)? }
+
+// One pair of braces holds a hash, a named tuple and a tuple, and which of them
+// it is comes out of what stands between them rather than out of the brace.
+HashLiteral {
+  "{" (hashEntry ("," hashEntry)*)? ","? "}" (ekw<"of"> type (!rocket "=>" type)?)?
+}
+
+hashEntry { HashEntry | ShorthandEntry | DoubleSplat | ImplicitCall | expression }
+
+ShorthandEntry { Label }
+
+HashEntry { Label expression | expression !rocket "=>" expression }
+
+DoubleSplat { "**" expression }
+
+MemberExpression {
+  expression !member "."
+  (callName | operatorMethodName | InstanceVariable | ClassVariable | MacroExpression)
+}
+
+ImplicitCall {
+  "." "[" argument ("," argument)* ","? "]" IndexQuestion? |
+  "." (callName | operatorMethodName) (!call ArgumentList)? (!command commandArguments)? |
+  ImplicitCall !member "." (callName | operatorMethodName) (!call ArgumentList)?
+    (!command commandArguments)?
+}
+
+ScopeExpression { expression !member "::" (callName | MacroExpression) }
+
+// A name written from the root reaches the top level rather than whatever
+// stands nearest.
+RootScope { "::" callName }
+
+// A type may be handed to a method that asks for one, and `Int32?` is a type
+// wherever it stands.
+NilableValue { expression !typeSuffix TypeQuestion }
+
+MethodCall {
+  expression !call ArgumentList BlockArgument? |
+  MemberExpression !command commandArguments BlockArgument? |
+  expression !call "." ArgumentList BlockArgument? |
+  expression !block BlockArgument |
+  (Identifier | Constant) !command commandArguments BlockArgument? |
+  RootScope !command commandArguments BlockArgument? |
+  Identifier !command BlockArgument
+}
+
+// `Set{1, 2}` names the collection its literal builds, which is why a brace
+// after a constant opens a value rather than a block.
+TypedCollection { (Constant | ScopeExpression) CollectionBody }
+
+CollectionBody { LiteralBrace (hashEntry ("," hashEntry)*)? ","? "}" }
+
+ArgumentList { ArgParen (argument ("," argument)*)? ","? ")" }
+
+argument {
+  HashEntry | DoubleSplat | SplatExpression | BlockPass | BeginlessRange |
+  OutArgument | TypeDeclaration | expression
+}
+
+OutArgument { ekw<"out"> expression }
+
+BeginlessRange { RangeOp expression }
+
+// A call written without parentheses is only a call when its first argument
+// could not have been a statement of its own.
+commandArguments { sameLine (CommandHashEntry | commandFirst) (!command "," argument)* }
+
+CommandHashEntry { commandFirst !command "=>" expression | Label expression }
+
+// Where the first argument may begin is settled by the sameLine token, which
+// is only marked in front of something that could be a value. From there it is
+// an argument like any other, so that `foo a + b` hands over the sum rather
+// than handing over the name and adding to the call.
+commandFirst { !command (BlockPass | SplatExpression | TypeDeclaration | expression) }
+
+IndexExpression {
+  expression !index "[" (argument ("," argument)*)? ","? "]" IndexQuestion? |
+  expression !member "." "[" (argument ("," argument)*)? ","? "]" IndexQuestion?
+}
+
+BlockArgument { !block (BraceBlock | DoBlock) }
+
+BraceBlock { BlockBrace BlockParameters? statement* "}" }
+
+DoBlock { kw<"do"> BlockParameters? BodyWithRescue kw<"end"> }
+
+BlockParameters { "|" (blockParameter ("," blockParameter)*)? ","? BlockParamsEnd }
+
+blockParameter { DestructuredParameter | SplatParameter | Parameter | Underscore }
+
+// `->(x : Int32) { x }` is a proc and `->foo(Int32)` is a pointer to a method
+// that already exists.
+ProcLiteral { "->" ParameterList? ReturnType? (BraceBlock | DoBlock) }
+
+// `->foo` and `->obj.method` point at a method that already exists. The
+// parenthesised types that pick one overload out of several are left to be
+// read as the argument list they look like, which costs the tree a name it
+// would rarely be asked for and saves the parser a guess at every arrow.
+ProcPointer {
+  "->" procName (!member "." callName)? |
+  "->" constantPath !member "." callName
+}
+
+procName { Identifier | InstanceVariable }
+
+YieldExpression { kw<"yield"> (!statement (ArgumentList | commandArguments))? }
+
+WithExpression { ekw<"with"> expression !statement (YieldExpression | expression) }
+
+ReturnStatement { kw<"return"> (!statement expression)? }
+
+BreakStatement { kw<"break"> (!statement expression)? }
+
+NextStatement { kw<"next"> (!statement expression)? }
+
+// `x.as(Int32)` and `x.is_a?(String?)` take a type where a call takes a value.
+RestrictionExpression {
+  expression !member "." (ekw<"as"> | ekw<"as?"> | ekw<"is_a?">) "(" type ")"
+}
+
+SizeofExpression {
+  (ekw<"sizeof"> | ekw<"instance_sizeof"> | ekw<"alignof"> | ekw<"instance_alignof">)
+  "(" type ")"
+}
+
+OffsetofExpression { ekw<"offsetof"> "(" type "," (InstanceVariable | Integer) ")" }
+
+PointerofExpression { ekw<"pointerof"> "(" expression ")" }
+
+TypeofExpression { ekw<"typeof"> "(" expression ("," expression)* ")" }
+
+UninitializedExpression { ekw<"uninitialized"> type }
+
+// Inline assembly is read far enough to be coloured and no further. What stands
+// between its colons is a constraint language of its own, and nothing that
+// reads Crystal has any use for a tree of it.
+AsmExpression { ekw<"asm"> AsmBody }
+
+TypeDeclaration { typeTarget !assign TypeColon type (!assign "=" expression)? }
+
+typeTarget {
+  Identifier | InstanceVariable | ClassVariable | GlobalVariable | Constant |
+  MacroExpression | FieldName
+}
+
+SplatExpression { "*" !unary expression }
+
+// `&->foo` passes a pointer to a method as a block. The ampersand is its own
+// token there, because `&-` on its own wraps a subtraction.
+BlockPass { ("&" | BlockAmp) !unary (ImplicitCall | expression) }
+
+Assignment { expression !assign "=" (SplatExpression | expression) }
+
+OperatorAssignment { expression !assign OpAssign expression }
+
+BinaryExpression {
+  expression !pow PowOp expression |
+  expression !mul ("*" | "/" | "%" | FloorDiv) expression |
+  expression !add ("+" | "-" | WrapOp) expression |
+  expression !shift ShiftOp expression |
+  expression !band ("&" | AndOp) expression |
+  expression !bor ("|" | "^" | OrOp) expression |
+  expression !cmp (CompareOp | "<" | ">") expression |
+  expression !equal (EqualOp | MatchOp) expression
+}
+
+UnaryExpression { !prefix (UnaryOp | BitOp | WrapOp | "-" | "+" | "!" | "~" | "&") expression }
+
+// A range may be open at both ends, and `..` on its own is the one that runs
+// over everything.
+RangeExpression {
+  expression !range RangeOp expression |
+  expression !range EndlessRangeOp |
+  EndlessRangeOp
+}
+
+TernaryExpression { expression !ternary "?" expression TernaryColon expression }
+
+RescueModifier { expression !rescueMod ModRescue expression }
+
+// ── Tokens ────────────────────────────────────────────────────────────────────
+
+@skip {} {
+  String {
+    StringStart (StringContent | Escape | Interpolation)* StringEnd
+  }
+  Regex {
+    RegexStart (StringContent | Escape | Interpolation)* RegexEnd
+  }
+  QuotedSymbol {
+    SymbolStart (StringContent | Escape | Interpolation)* StringEnd
+  }
+}
+
+Interpolation { InterpolationStart statement* "}" }
+
+MacroExpression { MacroExpStart statement* MacroExpEnd }
+
+Symbol { SymbolLiteral | QuotedSymbol }
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+ekw<term> { @extend[@name={term}]<identifier, term> }
+
+Underscore { @specialize[@name=Underscore]<identifier, "_"> }
+
+keywordName {
+  kw<"if"> | kw<"unless"> | kw<"while"> | kw<"until"> | kw<"in"> | kw<"do"> |
+  kw<"then"> | kw<"else"> | kw<"elsif"> | kw<"end"> | kw<"case"> | kw<"when"> |
+  kw<"begin"> | kw<"ensure"> | kw<"module"> | kw<"def"> | kw<"self"> |
+  kw<"nil"> | kw<"true"> | kw<"false"> |
+  kw<"return"> | kw<"yield"> | kw<"super"> | kw<"break"> | kw<"next"> |
+  kw<"class"> | kw<"select"> | kw<"struct"> | kw<"enum"> | kw<"alias"> |
+  kw<"macro"> | kw<"fun"> | kw<"lib"> | kw<"annotation"> | kw<"abstract"> |
+  kw<"private"> | kw<"protected"> | kw<"union">
+}
+
+@external tokens comments from "./tokens" { LineComment }
+
+@external tokens lineMarks from "./tokens" { sameLine }
+
+@external tokens macros from "./tokens" { MacroControl, MacroExpStart, MacroExpEnd }
+
+@external tokens assembly from "./tokens" { AsmBody }
+
+@external tokens heredocs from "./tokens" { Heredoc, HeredocBody }
+
+@external tokens strings from "./tokens" {
+  StringStart,
+  StringContent,
+  StringEnd,
+  Escape,
+  InterpolationStart,
+  SymbolStart,
+  PercentLiteral,
+  MacroVariable
+}
+
+@external tokens regexes from "./tokens" { RegexStart, RegexEnd }
+
+@external tokens contextual from "./tokens" {
+  BlockBrace, LiteralBrace, ParamParen, ArgParen, TypeParen, RescueWord, SetterName, Label, TypeColon, TypeBracket,
+  EndlessRangeOp, TernaryColon, BlockParamsEnd, IndexQuestion, TypeQuestion,
+  BlockAmp, FieldName, SelfWord, TypeComma,
+  ModIf, ModUnless, ModWhile, ModUntil, ModRescue
+}
+
+@tokens {
+  space { $[ \t\r\n]+ }
+
+  LineContinuation { "\\\n" }
+
+  identifierStart { $[a-zA-Z_\u{80}-\u{10ffff}] }
+
+  identifierChar { identifierStart | $[0-9] }
+
+  identifier { $[a-z_\u{80}-\u{10ffff}] identifierChar* $[?!]? }
+
+  Constant { $[A-Z] identifierChar* }
+
+  InstanceVariable { "@" identifierChar+ }
+
+  ClassVariable { "@@" identifierChar+ }
+
+  AnnotationStart { "@[" }
+
+  // Crystal keeps three of Ruby's globals and spends the sigil on nothing else,
+  // except inside a `lib`, where it names a C variable.
+  GlobalVariable { "$" (identifierChar+ | $[~?] | $[0-9]+ "?"?) }
+
+  // `:name=` names the setter rather than the getter, which is what
+  // `responds_to?(:level=)` asks about.
+  SymbolLiteral {
+    ":" (identifier "="? | Constant | "[]" $[=?]? | "<=>" | "===" | "==" | "=~" | "!~" |
+         "!" "="? | "<<" | ">>" | "<=" | ">=" | "<" | ">" | "+" | "-" |
+         "**" | "*" | "//" | "/" | "%" | "&" | "|" | "^" | "~")
+  }
+
+  // A numeric literal may name its own type, which is what tells `1_u8` from
+  // `1` and is why the suffix is part of the number rather than a name beside
+  // it.
+  intSuffix { "_"? ($[iu] ("8" | "16" | "32" | "64" | "128")) }
+
+  floatSuffix { "_"? "f" ("32" | "64") }
+
+  Integer {
+    "0" $[xX] $[0-9a-fA-F_]+ intSuffix? |
+    "0" $[bB] $[01_]+ intSuffix? |
+    "0" $[oO] $[0-7_]+ intSuffix? |
+    $[0-9] $[0-9_]* (intSuffix | floatSuffix)?
+  }
+
+  Float {
+    $[0-9] $[0-9_]* ("." $[0-9] $[0-9_]*)? $[eE] $[+\-]? $[0-9_]+ floatSuffix? |
+    $[0-9] $[0-9_]* "." $[0-9] $[0-9_]* floatSuffix?
+  }
+
+  Char {
+    "'" ("\\" ("u" ("{" $[0-9a-fA-F ]+ "}" | $[0-9a-fA-F]+) | ![u]) | ![\\']) "'"
+  }
+
+  PowOp { "**" }
+  OpAssign {
+    "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "**=" | "||=" | "&&=" | "|=" |
+    "&=" | "^=" | "<<=" | ">>=" | "&+=" | "&-=" | "&*=" | "&**="
+  }
+  EqualOp { "==" | "===" | "!=" | "<=>" }
+  MatchOp { "=~" | "!~" }
+  CompareOp { "<=" | ">=" }
+  ShiftOp { "<<" | ">>" }
+  AndOp { "&&" }
+  OrOp { "||" }
+  RangeOp { "..." | ".." }
+  UnaryOp { "!" }
+  BitOp { "~" }
+  FloorDiv { "//" }
+  // Arithmetic that is allowed to wrap rather than raise.
+  WrapOp { "&+" | "&-" | "&**" | "&*" }
+
+  "->" "=>" "::" "." "," ";" "(" ")" "[" "]" "{" "}" "|" "^" "&" "*" "/"
+  "%" "+" "-" "<" ">" "=" "?" "!" "~" "@"
+
+  @precedence { Float, Integer, RangeOp, "." }
+  @precedence { ClassVariable, InstanceVariable, AnnotationStart, "@" }
+  @precedence { "::", SymbolLiteral, Constant, identifier }
+  @precedence { OpAssign, PowOp, EqualOp, MatchOp, CompareOp, ShiftOp, AndOp, OrOp, WrapOp, FloorDiv }
+  @precedence { PowOp, "*" }
+  @precedence { ShiftOp, "<", ">" }
+  @precedence { CompareOp, "<", ">" }
+  @precedence { EqualOp, "=" }
+  @precedence { AndOp, WrapOp, "&" }
+  @precedence { OrOp, "|" }
+  @precedence { FloorDiv, "/" }
+  @precedence { "=>", "=" }
+  @precedence { UnaryOp, "!" }
+  @precedence { BitOp, "~" }
+}
+
+Identifier { identifier }
+
+@detectDelim

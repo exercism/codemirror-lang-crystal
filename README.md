@@ -1,0 +1,153 @@
+# @codincod/codemirror-lang-crystal [![NPM version](https://img.shields.io/npm/v/@codincod/codemirror-lang-crystal.svg)](https://www.npmjs.org/package/@codincod/codemirror-lang-crystal)
+
+[ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-crystal/src/branch/master/CHANGELOG.md) ]
+
+This package implements Crystal language support for the
+[CodeMirror](https://codemirror.net/) code editor, using a
+[Lezer](https://lezer.codemirror.net/) grammar written for this package.
+
+Written in part for [CodinCod](https://codincod.com/), a competitive coding
+platform, where it colours the editor people solve puzzles in.
+
+This code is released under an
+[MIT license](https://codeberg.org/reeven/codemirror-lang-crystal/src/branch/master/LICENSE).
+
+## Usage
+
+```javascript
+import {EditorView, basicSetup} from "codemirror"
+import {crystal} from "@codincod/codemirror-lang-crystal"
+
+const view = new EditorView({
+  parent: document.body,
+  doc: `class Greeter
+  def initialize(@name : String)
+  end
+
+  def greet : Nil
+    puts "Hello, #{@name}!"
+  end
+end
+`,
+  extensions: [basicSetup, crystal()]
+})
+```
+
+## Coverage
+
+Crystal 1.x. The type language, macros, `lib` bindings and the whole of the
+Ruby-shaped surface underneath them: heredocs, percent literals with any
+delimiter, operator methods, `begin` blocks with their rescue and ensure, and
+blocks in both spellings.
+
+Measured against the Crystal compiler, its standard library and the shards
+people depend on, 95.12% of files parse with no error node. What is left is a
+long tail: no shape in it costs more than a handful of files, and the ones
+worth naming are under *What the tree does not say* below.
+
+## Crystal is not Ruby
+
+Crystal borrows Ruby's surface and puts a static type language underneath it,
+so this grammar started as the one in `@codincod/codemirror-lang-ruby` and had
+three things added.
+
+**Types are their own language.** `x : Int32`, `Array(String?)`,
+`(Int32, String) -> Bool` and `Foo::Bar*` are read by rules of their own,
+reached from the places a type may stand. Reading them as expressions would
+work until the first `?`, which an expression reads as a ternary.
+
+**A macro is a program about the program.** `{{ … }}` holds an expression and
+is parsed as one. `{% … %}` holds a directive, is written between the
+statements it decides about rather than around them, and is skipped like a
+comment.
+
+**A `lib` is C.** Inside one, `fun` declares rather than defines, a struct
+holds fields and nothing else, and `type` names a type.
+
+Going the other way, Crystal has no `=begin` comments, no `__END__`, no `?c`
+character literals, no `defined?`, `undef`, `redo`, `retry` or `for`, no
+numbered block parameters, no singleton classes, no heredocs opened without a
+dash, and none of the words `and`, `or` and `not`, which it spells `&&`, `||`
+and `!` and leaves free to be method names.
+
+## What a tokenizer has to settle
+
+Almost all of Crystal can be written down as a grammar. What cannot is the
+whole of `tokens.ts`, and most of it is one question asked in different places:
+the tokenizer asks the parser what could stand here, and the answer picks the
+token.
+
+**A slash is a pattern or a division.** `a / b` divides and `a =~ /b/` matches.
+Where a division cannot stand the parser has already ruled it out; where both
+could, Crystal's own rule decides, which is that `a /b/` with a space in front
+and none behind is a call taking a pattern.
+
+**A brace is a block, a hash, or a collection with a name.** `each { |x| }`
+passes a block, `{a: 1}` is a value, and `Set{1, 2}` is a set. The first two
+are told apart by asking whether a block could stand here; the third by the
+name being written against the brace.
+
+**A parenthesis is a parameter list, an argument list, or a generic's
+arguments.** `def f(x)`, `f(x)` and `Array(Int32)` all spell it the same way,
+and the three are asked about in that order. Without the third,
+`record T, x : Array(Type), y : Int32` reads the generic as an argument list
+and swallows the name in front of it.
+
+**A question mark is a nilable type, a lookup that may fail, or a ternary.**
+`String?`, `a[0]?` and `a ? b : c`. The first two are written against what they
+follow and nothing that follows them opens an expression.
+
+**A colon is a declaration, a label, a ternary's middle, or half of a path.**
+`x : Int32`, `name: 1`, `a ? b : c` and `A::B`. A regular token takes the
+longer match and reads `A::B` as the label `A:` followed by the symbol `:B`, so
+the second colon is looked at before the first is believed.
+
+**A comma may belong to a type.** `&block : String, Int32 -> Nil` takes two
+arguments where the parameter list it stands in takes one. Crystal settles it
+by looking at whether a type follows the comma, and so does this.
+
+**A newline ends a statement.** `x = 1` followed by `if y` is two statements;
+`x = 1 if y` is one. `rescue` splits the same way. So does the end of an
+argument list written without parentheses. This grammar skips newlines like any
+other space, so each of those is decided by looking at where the line began.
+
+**A heredoc's body is nowhere near its name.** `<<-SQL` promises a body that
+starts on the next line, and one line may promise several. The body is read at
+the newline by looking back over the line that just ended, then skipped like
+whitespace. The name has to be the whole of the line that closes it, or a body
+opening `<<-HTTP` would be closed by its own `HTTP/1.1 200`.
+
+**A word may be a name after all.** `property end : Int32` calls a field after
+a word the language spells out. Read as the keyword it would close something,
+so where a name may stand and a declaration's colon follows, the word is handed
+over as a name. `self?` is the same problem from the other side: a name may end
+in a question mark, so `self?` arrives as one word where `Int32?` arrives as
+two.
+
+**A string holds code.** `"total: #{a + b}"` is a string with an expression
+inside it, and that expression may hold another string. The tokenizer cuts the
+string into pieces and the grammar parses what lies between them.
+
+## What the tree does not say
+
+Some things are deliberately shallower than the language reference.
+
+**A macro directive is skipped.** `{% if flag?(:win32) %}` is written between
+the statements it decides about rather than around them, so a grammar that gave
+it a place in the tree would have to give it one inside every list, and
+`[{% for x in y %} {{x}}, {% end %}]` would be an error rather than a list of
+one thing. Skipping it costs the directive its own colours and buys a parse
+that holds.
+
+**Inline assembly is read to its closing parenthesis.** What stands between the
+colons of an `asm` is a constraint language of its own, and nothing that reads
+Crystal has any use for a tree of it.
+
+**A proc pointer's overload types read as an argument list.** `->foo(Int32)`
+picks one overload out of several. Reading it as the types it holds would mean
+guessing at every arrow, and costs the tree a name it would rarely be asked
+for.
+
+**A name a macro splices into is not one name.** `Int{{n}}` and `Bytes{{ b }}`
+build a constant out of a word and a macro, and here they are two things
+standing next to each other.
