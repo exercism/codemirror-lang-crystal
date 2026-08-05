@@ -193,7 +193,15 @@ ParameterList { ParamParen (parameter ("," parameter)*)? LastComma? ")" }
 
 parameter {
   BlockParameter | SplatParameter | DoubleSplatParameter |
-  DestructuredParameter | Parameter | Variadic | MacroExpression
+  DestructuredParameter | MacroParameter | Parameter | Variadic
+}
+
+// A macro may spell out the whole of a parameter's name or splice a piece into
+// the middle of one: `def f({{name}}, @{{name}}, __arg{{i}} : Int32)`. A lib
+// function takes bare types where a method takes names, and a macro standing
+// there could be either, so this is a parameter of a method and not of a `fun`.
+MacroParameter {
+  (MacroExpression | SplicedName) (TypeColon type)? (!assign "=" expression)?
 }
 
 // A parameter may be given a name to be called by that is not the name it is
@@ -490,7 +498,10 @@ implicitTail { (!call ArgumentList)? ImplicitBlock? | !command commandArguments 
 // taken. Asking the parser which of the two is meant would be asking it to
 // choose between shifting the brace and reducing what precedes it, so the
 // brace arrives as its own token and only one of the two can take it.
-ImplicitBlock { ImplicitBlockBrace BlockParameters? statement* "}" }
+ImplicitBlock {
+  ImplicitBlockBrace BlockParameters? statement* "}" |
+  ImplicitDo BlockParameters? BodyWithRescue kw<"end">
+}
 
 ScopeExpression { expression !member "::" (callName | MacroExpression) }
 
@@ -729,7 +740,7 @@ keywordName {
 @external tokens regexes from "./tokens" { RegexStart, RegexEnd }
 
 @external tokens contextual from "./tokens" {
-  BlockBrace, ImplicitBlockBrace, LastComma, LiteralBrace, ParamParen, ArgParen, TypeParen, RescueWord, SetterName, Label, TypeColon, TypeBracket,
+  BlockBrace, ImplicitBlockBrace, ImplicitDo, LastComma, LiteralBrace, ParamParen, ArgParen, TypeParen, RescueWord, SetterName, Label, TypeColon, TypeBracket,
   EndlessRangeOp, TernaryColon, BlockParamsEnd, IndexQuestion, TypeQuestion,
   BlockAmp, FieldName, SelfWord, TypeComma,
   ModIf, ModUnless, ModWhile, ModUntil, ModRescue

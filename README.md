@@ -41,7 +41,7 @@ delimiter, operator methods, `begin` blocks with their rescue and ensure, and
 blocks in both spellings.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 96.23% of files parse with no error node. What is left is a
+people depend on, 96.35% of files parse with no error node. What is left is a
 long tail: no shape in it costs more than a handful of files, and the ones
 worth naming are under *What the tree does not say* below.
 
@@ -117,7 +117,8 @@ would be an ordinary one promising an argument the parenthesis never delivers.
 **A block belongs to the innermost call.** `each(&.foo { |x| x })` gives the
 block to `foo` rather than to `each`, whose block the `&.` already is. Both
 readings want a brace where the brace stands, so this one arrives as its own
-token as well, and only the inner call may take it.
+token as well, and only the inner call may take it. `do` is the same block
+written the other way and is settled the same way.
 
 **A newline ends a statement.** `x = 1` followed by `if y` is two statements;
 `x = 1 if y` is one. `rescue` splits the same way. So does the end of an

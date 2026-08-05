@@ -21,6 +21,7 @@ import {
   RegexEnd,
   BlockBrace,
   ImplicitBlockBrace,
+  ImplicitDo,
   LastComma,
   LiteralBrace,
   ParamParen,
@@ -948,6 +949,13 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
         return input.acceptToken(SetterName)
       }
     }
+  }
+
+  // A `do` is the other spelling of the block the brace above opens, and it
+  // goes to the same call for the same reason.
+  if (matches(input, "do") && !isWordChar(input.peek(2)) && stack.canShift(ImplicitDo)) {
+    input.advance(2)
+    return input.acceptToken(ImplicitDo)
   }
 
   // `1..` runs to no end and `1 .. 5` runs to five. Whether the range has a

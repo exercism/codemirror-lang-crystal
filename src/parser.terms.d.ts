@@ -22,6 +22,7 @@ export declare const RegexStart: number
 export declare const RegexEnd: number
 export declare const BlockBrace: number
 export declare const ImplicitBlockBrace: number
+export declare const ImplicitDo: number
 export declare const LastComma: number
 export declare const LiteralBrace: number
 export declare const ParamParen: number
