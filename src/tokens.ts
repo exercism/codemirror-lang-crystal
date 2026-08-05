@@ -3,6 +3,7 @@ import {
   LineComment,
   MacroControl,
   MacroExpStart,
+  SplicedMacroStart,
   MacroExpEnd,
   AsmBody,
   Heredoc,
@@ -177,6 +178,14 @@ export const macros = new ExternalTokenizer((input: InputStream, stack: Stack) =
 
   const second = input.peek(pos + 1)
   if (second == Ch.BraceL) {
+    // A macro may splice a piece into the middle of a name: `Int{{n}}` is one
+    // type per size and `int{{bits}}` the method that reads one. The brace is
+    // written against the word it continues, which is the whole of the
+    // difference between it and a macro standing on its own.
+    if (pos == 0 && isWordChar(input.peek(-1)) && stack.canShift(SplicedMacroStart)) {
+      input.advance(2)
+      return input.acceptToken(SplicedMacroStart)
+    }
     if (!stack.canShift(MacroExpStart)) return
     input.advance(pos + 2)
     return input.acceptToken(MacroExpStart)
@@ -384,12 +393,9 @@ export const strings = new ExternalTokenizer((input: InputStream, stack: Stack) 
   // after the closing one: `{"a.b": 1}`. It is looked at before the quote is
   // read as a string, which is the only thing that tells them apart.
   if (input.next == Ch.Quote && stack.canShift(Label)) {
-    let pos = 1
-    while (input.peek(pos) != Ch.Quote && input.peek(pos) != Ch.EOF && input.peek(pos) != Ch.Newline) {
-      pos += input.peek(pos) == Ch.Backslash ? 2 : 1
-    }
-    if (input.peek(pos) == Ch.Quote && input.peek(pos + 1) == Ch.Colon && input.peek(pos + 2) != Ch.Colon) {
-      input.advance(pos + 2)
+    const end = quotedLabelEnd(input)
+    if (end > 0) {
+      input.advance(end)
       return input.acceptToken(Label)
     }
   }
@@ -433,6 +439,22 @@ export const strings = new ExternalTokenizer((input: InputStream, stack: Stack) 
 
   if (input.next == Ch.Percent) return readPercentLiteral(input)
 }, {contextual: true})
+
+// How far a quoted field name runs, counting the colon that follows it, or -1
+// if what stands here is an ordinary string. Both the tokenizer that reads
+// strings and the one that reads the rest of the brackets ask: only the first
+// runs where a value may stand, and only the second where a type may, and
+// `NamedTuple("a-b": String)` wants a name in a place a string cannot go.
+function quotedLabelEnd(input: InputStream) {
+  let pos = 1
+  while (input.peek(pos) != Ch.Quote && input.peek(pos) != Ch.EOF && input.peek(pos) != Ch.Newline) {
+    pos += input.peek(pos) == Ch.Backslash ? 2 : 1
+  }
+  if (input.peek(pos) == Ch.Quote && input.peek(pos + 1) == Ch.Colon && input.peek(pos + 2) != Ch.Colon) {
+    return pos + 2
+  }
+  return -1
+}
 
 // `%w[` and `%q(` open a literal; `%w` with a word after it is a variable.
 function opensPercentLiteral(input: InputStream) {
@@ -632,6 +654,10 @@ function startsAnArgument(input: InputStream) {
   }
   if (ch == Ch.Quote || ch == Ch.Apostrophe || ch == Ch.Backtick) return true
   if (ch == Ch.At || ch == Ch.Dollar) return true
+  // `-> {String, Int32}` returns a tuple. A brace opens a block or a hash
+  // everywhere else, so it starts something worth reading only where the arrow
+  // of a proc type stands in front of it.
+  if (ch == Ch.BraceL) return followsAnArrow(input)
   if (ch == Ch.Colon) return input.peek(1) != Ch.Colon && !isSpace(input.peek(1))
   if (ch == Ch.Less) return input.peek(1) == Ch.Less && input.peek(2) == Ch.Dash
   // An argument written against the mark that opens it is an argument;
@@ -669,6 +695,12 @@ function declaresAType(input: InputStream, pos: number) {
   if (at == pos || input.peek(at) != Ch.Colon || input.peek(at + 1) == Ch.Colon) return false
   const after = input.peek(at + 1)
   return isSpace(after) || startsType(after)
+}
+
+function followsAnArrow(input: InputStream) {
+  let back = -1
+  while (input.peek(back) == Ch.Space || input.peek(back) == Ch.Tab) back--
+  return input.peek(back) == Ch.Greater && input.peek(back - 1) == Ch.Dash
 }
 
 // `x += 1` and `a && b` write the same characters against the same values, and
@@ -837,6 +869,16 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
         input.advance()
         return input.acceptToken(TypeColon)
       }
+    }
+  }
+
+  // The quoted spelling of the same name. Where a type may stand the tokenizer
+  // that reads strings never runs, so it is asked about here as well.
+  if (input.next == Ch.Quote && stack.canShift(Label)) {
+    const end = quotedLabelEnd(input)
+    if (end > 0) {
+      input.advance(end)
+      return input.acceptToken(Label)
     }
   }
 

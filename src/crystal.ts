@@ -83,7 +83,7 @@ export const crystalLanguage = LRLanguage.define({
         Escape: t.escape,
         InterpolationStart: t.special(t.brace),
         LineComment: t.lineComment,
-        "MacroControl MacroExpStart MacroExpEnd": t.meta,
+        "MacroControl MacroExpStart MacroExpEnd SplicedMacroStart": t.meta,
         "AnnotationStart Annotation/Constant": t.annotation,
         "__FILE__ __LINE__ __DIR__ __END_LINE__": t.standard(t.variableName),
         Constant: t.className,

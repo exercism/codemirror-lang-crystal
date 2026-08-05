@@ -41,7 +41,7 @@ delimiter, operator methods, `begin` blocks with their rescue and ensure, and
 blocks in both spellings.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 95.12% of files parse with no error node. What is left is a
+people depend on, 95.56% of files parse with no error node. What is left is a
 long tail: no shape in it costs more than a handful of files, and the ones
 worth naming are under *What the tree does not say* below.
 
@@ -117,6 +117,11 @@ the newline by looking back over the line that just ended, then skipped like
 whitespace. The name has to be the whole of the line that closes it, or a body
 opening `<<-HTTP` would be closed by its own `HTTP/1.1 200`.
 
+**A brace against a word continues that word.** `Int{{n}}` is one type per
+size and `int{{bits}}` the method that reads one, where `{{ n }}` on its own is
+a macro standing where a value goes. Whether the brace is written against what
+precedes it is the whole of the difference.
+
 **A word may be a name after all.** `property end : Int32` calls a field after
 a word the language spells out. Read as the keyword it would close something,
 so where a name may stand and a declaration's colon follows, the word is handed
@@ -139,6 +144,24 @@ it a place in the tree would have to give it one inside every list, and
 one thing. Skipping it costs the directive its own colours and buys a parse
 that holds.
 
+What it does not buy is a directive that chooses between two halves of one
+construct. Where the standard library writes
+
+```crystal
+{% if compare_versions(Crystal::VERSION, "1.1.1") >= 0 %}
+def map!(& : T -> _) : self
+{% else %}
+def map!(&)
+{% end %}
+  # ...
+end
+```
+
+skipping the directives leaves two method headers and one `end`, and the first
+of them swallows the rest of the file. Reading only the first branch would fix
+it and would grey out every `{% else %}` body in the language, which is the
+worse trade for an editor.
+
 **Inline assembly is read to its closing parenthesis.** What stands between the
 colons of an `asm` is a constraint language of its own, and nothing that reads
 Crystal has any use for a tree of it.
@@ -148,6 +171,7 @@ picks one overload out of several. Reading it as the types it holds would mean
 guessing at every arrow, and costs the tree a name it would rarely be asked
 for.
 
-**A name a macro splices into is not one name.** `Int{{n}}` and `Bytes{{ b }}`
-build a constant out of a word and a macro, and here they are two things
-standing next to each other.
+**A macro cannot stand where an operator does.** `@x {{op.id}} other.x` builds
+an expression around a spliced operator. A name may be spliced into and a
+method may be named by a macro, but an infix position asks the grammar to take
+the macro's word for what binds to what.

@@ -408,6 +408,8 @@ expression {
   BeginStatement |
   SpecialConstant |
   MacroExpression |
+  SplicedName |
+  GenericValue |
   ParenthesizedExpression |
   MethodCall |
   TypedCollection |
@@ -469,7 +471,8 @@ DoubleSplat { "**" expression }
 
 MemberExpression {
   expression !member "."
-  (callName | operatorMethodName | InstanceVariable | ClassVariable | MacroExpression)
+  (callName | operatorMethodName | InstanceVariable | ClassVariable | MacroExpression |
+   SplicedName)
 }
 
 ImplicitCall {
@@ -498,6 +501,12 @@ MethodCall {
   RootScope !command commandArguments BlockArgument? |
   Identifier !command BlockArgument
 }
+
+// `Array(LibC::Char*).new` hands over a type where a value is wanted. The name
+// in front of the parenthesis is a bare constant rather than a path, because a
+// path would have to be told from the constant that opens a scope expression
+// and the two cannot be told apart until long after the choice is made.
+GenericValue { Constant !typeGeneric TypeParen typeArgument ("," typeArgument)* ","? ")" }
 
 // `Set{1, 2}` names the collection its literal builds, which is why a brace
 // after a constant opens a value rather than a block.
@@ -651,6 +660,14 @@ Interpolation { InterpolationStart statement* "}" }
 
 MacroExpression { MacroExpStart statement* MacroExpEnd }
 
+// A macro may splice a piece into the middle of a name: `Int{{n}}` is one type
+// per size, and `int{{bits}}` the method that reads one. The opening brace is
+// written against the word it continues, and that is the whole of the
+// difference between it and a macro standing on its own.
+SplicedName { (Constant | Identifier) SplicedMacro }
+
+SplicedMacro { SplicedMacroStart statement* MacroExpEnd }
+
 Symbol { SymbolLiteral | QuotedSymbol }
 
 kw<term> { @specialize[@name={term}]<identifier, term> }
@@ -674,7 +691,9 @@ keywordName {
 
 @external tokens lineMarks from "./tokens" { sameLine }
 
-@external tokens macros from "./tokens" { MacroControl, MacroExpStart, MacroExpEnd }
+@external tokens macros from "./tokens" {
+  MacroControl, MacroExpStart, MacroExpEnd, SplicedMacroStart
+}
 
 @external tokens assembly from "./tokens" { AsmBody }
 
