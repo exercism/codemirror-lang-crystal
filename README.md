@@ -41,7 +41,7 @@ delimiter, operator methods, `begin` blocks with their rescue and ensure, and
 blocks in both spellings.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 96.92% of files parse with no error node. What is left is a
+people depend on, 97.04% of files parse with no error node. What is left is a
 long tail: no shape in it costs more than a handful of files, and the ones
 worth naming are under *What the tree does not say* below.
 
@@ -185,11 +185,6 @@ worse trade for an editor.
 **Inline assembly is read to its closing parenthesis.** What stands between the
 colons of an `asm` is a constraint language of its own, and nothing that reads
 Crystal has any use for a tree of it.
-
-**A proc pointer's overload types read as an argument list.** `->foo(Int32)`
-picks one overload out of several. Reading it as the types it holds would mean
-guessing at every arrow, and costs the tree a name it would rarely be asked
-for.
 
 **A macro cannot stand where an operator does.** `@x {{op.id}} other.x` builds
 an expression around a spliced operator. A name may be spliced into and a

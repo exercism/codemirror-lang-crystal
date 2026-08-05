@@ -159,7 +159,13 @@ SingletonMethodDefinition {
   (!call ParameterList)? ReturnType? Forall? BodyWithRescue kw<"end">
 }
 
-singletonTarget { kw<"self"> | Constant | Identifier | InstanceVariable }
+// `def {{type.id}}.new` defines on whatever the macro names, which is how the
+// standard library gives a method to every type in a list at once. A name with
+// a macro spliced into the middle of it is not one of these: `def v{{n}}?` is
+// the name of the method rather than what it is defined on.
+singletonTarget {
+  kw<"self"> | Constant | Identifier | InstanceVariable | MacroExpression
+}
 
 MacroDefinition {
   kw<"macro"> MethodName (!call ParameterList)? Body kw<"end">
@@ -591,9 +597,14 @@ ProcLiteral { "->" ParameterList? ReturnType? (BraceBlock | DoBlock) }
 // read as the argument list they look like, which costs the tree a name it
 // would rarely be asked for and saves the parser a guess at every arrow.
 ProcPointer {
-  "->" procName (!member "." callName)? |
-  "->" constantPath !member "." callName
+  "->" procName (!member "." callName)? ProcPointerTypes? |
+  "->" constantPath !member "." callName ProcPointerTypes?
 }
+
+// `->foo(Int32)` picks one overload out of several, and what stands between
+// the parentheses are the types it takes. They are the same parentheses a
+// generic writes its arguments in, and are asked about the same way.
+ProcPointerTypes { TypeParen (type ("," type)*)? LastComma? ")" }
 
 procName { Identifier | InstanceVariable }
 
@@ -777,7 +788,8 @@ keywordName {
   SymbolLiteral {
     ":" (identifier "="? | Constant | "[]" $[=?]? | "<=>" | "===" | "==" | "=~" | "!~" |
          "!" "="? | "<<" | ">>" | "<=" | ">=" | "<" | ">" | "+" | "-" |
-         "**" | "*" | "//" | "/" | "%" | "&" | "|" | "^" | "~")
+         "**" | "*" | "//" | "/" | "%" | "&**" | "&+" | "&-" | "&*" | "&" |
+         "|" | "^" | "~")
   }
 
   // A numeric literal may name its own type, which is what tells `1_u8` from
