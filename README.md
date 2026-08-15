@@ -41,9 +41,9 @@ delimiter, operator methods, `begin` blocks with their rescue and ensure, and
 blocks in both spellings.
 
 Measured against the Crystal compiler, its standard library and the shards
-people depend on, 97.04% of files parse with no error node. What is left is a
-long tail: no shape in it costs more than a handful of files, and the ones
-worth naming are under *What the tree does not say* below.
+people depend on, 19053 files and 65 MiB, 95.77% parse with no error node. What
+is left is a long tail: no shape in it costs more than a handful of files, and
+the ones worth naming are under *What the tree does not say* below.
 
 ## Crystal is not Ruby
 

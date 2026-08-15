@@ -24,7 +24,9 @@
     "src"
   ],
   "scripts": {
-    "build": "rm -rf dist && NODE_OPTIONS=--max-old-space-size=8192 lezer-generator src/crystal.grammar -o src/parser.js && cm-buildhelper src/crystal.ts",
+    "parser": "test src/parser.js -nt src/crystal.grammar || NODE_OPTIONS=--max-old-space-size=8192 lezer-generator src/crystal.grammar -o src/parser.js",
+    "build": "npm run parser && cm-buildhelper src/crystal.ts",
+    "rebuild": "rm -rf dist src/parser.js src/parser.terms.js && npm run build",
     "build-debug": "NODE_OPTIONS=--max-old-space-size=8192 lezer-generator src/crystal.grammar --names -o src/parser.js && cm-buildhelper src/crystal.ts",
     "prepare": "npm run build",
     "test": "npm run build && node --test \"test/*.test.ts\"",

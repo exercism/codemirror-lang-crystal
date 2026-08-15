@@ -107,6 +107,15 @@ function isWordChar(ch: number) {
   )
 }
 
+// Whether a word begins here rather than a number. Asking a question of the
+// input costs one character; asking the same question of the parser costs a
+// walk up the stack, so every test below reads the characters first and only
+// then asks whether the token it found has anywhere to go.
+function startsAWord(input: InputStream) {
+  const ch = input.next
+  return isWordChar(ch) && !(ch >= Ch.Zero && ch <= Ch.Nine)
+}
+
 function isSpace(ch: number) {
   return ch == Ch.Space || ch == Ch.Tab || ch == Ch.Newline || ch == Ch.Return
 }
@@ -165,6 +174,11 @@ export const comments = new ExternalTokenizer((input: InputStream) => {
 /// rather than a list of one thing. Skipping it costs the directive its own
 /// colours and buys a parse that holds.
 export const macros = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  // Nothing here reads anything that does not begin with one of four
+  // characters, and three quarters of a file is made of the rest.
+  const first = input.next
+  if (first != Ch.BraceL && first != Ch.BraceR &&
+      first != Ch.At && first != Ch.Backslash) return
   if (stack.canShift(StringContent)) return
 
   if (input.next == Ch.BraceR && input.peek(1) == Ch.BraceR && stack.canShift(MacroExpEnd)) {
@@ -828,7 +842,17 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
   // `String?` is a nilable type and `a ? b : c` is a question. Crystal writes
   // the first against the name it makes nilable, and what follows it is never
   // the start of an expression.
-  if (input.next == Ch.Question && !isSpace(input.peek(-1)) && stack.canShift(TypeQuestion)) {
+  //
+  // An empty pair of brackets in front of the mark is neither: `[]?` is the
+  // name of the method that reads an element or nil, and `&.[]?` hands that
+  // name over. A static array counts what it holds, so a type that ends in a
+  // bracket has something between the pair and this is the whole of the
+  // difference. The question is not put to the parser there because it cannot
+  // answer it: the reduction it would have to walk is longer than the stack it
+  // stands on, and it walks off the bottom rather than say no.
+  if (input.next == Ch.Question && !isSpace(input.peek(-1)) &&
+      !(input.peek(-1) == Ch.BracketR && input.peek(-2) == Ch.BracketL) &&
+      stack.canShift(TypeQuestion)) {
     let pos = 1
     while (input.peek(pos) == Ch.Space || input.peek(pos) == Ch.Tab) pos++
     const after = input.peek(pos)
@@ -849,15 +873,16 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
   // `property end : Int32` declares one. Read as the keyword it would close
   // something, so where a name may stand and a declaration's colon follows, it
   // is handed over as a name instead.
-  if (stack.canShift(FieldName) && isWordChar(input.next) &&
-      !(input.next >= Ch.Zero && input.next <= Ch.Nine)) {
+  if (startsAWord(input)) {
     let pos = 0
     while (isWordChar(input.peek(pos))) pos++
-    let word = ""
-    for (let i = 0; i < pos; i++) word += String.fromCharCode(input.peek(i))
-    if (spelledOutWords.includes(word) && declaresAType(input, pos)) {
-      input.advance(pos)
-      return input.acceptToken(FieldName)
+    if (declaresAType(input, pos)) {
+      let word = ""
+      for (let i = 0; i < pos; i++) word += String.fromCharCode(input.peek(i))
+      if (spelledOutWords.includes(word) && stack.canShift(FieldName)) {
+        input.advance(pos)
+        return input.acceptToken(FieldName)
+      }
     }
   }
 
@@ -934,12 +959,12 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
   // constants. A regular token would take the longer match and read `A::B` as
   // the argument `A:` followed by the symbol `:B`, so the second colon is
   // looked at first.
-  if ((stack.canShift(Label) || stack.canShift(sameLine)) &&
-      isWordChar(input.next) && !(input.next >= Ch.Zero && input.next <= Ch.Nine)) {
+  if (startsAWord(input)) {
     let pos = 0
     while (isWordChar(input.peek(pos))) pos++
     if (input.peek(pos) == Ch.Question || input.peek(pos) == Ch.Bang) pos++
-    if (input.peek(pos) == Ch.Colon && input.peek(pos + 1) != Ch.Colon) {
+    if (input.peek(pos) == Ch.Colon && input.peek(pos + 1) != Ch.Colon &&
+        (stack.canShift(Label) || stack.canShift(sameLine))) {
       input.advance(pos + 1)
       return input.acceptToken(Label)
     }
@@ -947,13 +972,13 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
 
   // `def name=(v)` defines a setter. The `=` belongs to the name only when it
   // is written against it, which is a rule no grammar can see.
-  if (stack.canShift(SetterName) && isWordChar(input.next) &&
-      !(input.next >= Ch.Zero && input.next <= Ch.Nine)) {
+  if (startsAWord(input)) {
     let pos = 0
     while (isWordChar(input.peek(pos))) pos++
     if (input.peek(pos) == Ch.Equals) {
       const after = input.peek(pos + 1)
-      if (after != Ch.Equals && after != Ch.Greater && after != Ch.Tilde) {
+      if (after != Ch.Equals && after != Ch.Greater && after != Ch.Tilde &&
+          stack.canShift(SetterName)) {
         input.advance(pos + 1)
         return input.acceptToken(SetterName)
       }

@@ -149,3 +149,20 @@ foo a + b
 ==>
 
 Program(ExpressionStatement(MethodCall(Identifier,BinaryExpression(Identifier,"+",Identifier))))
+
+# A block shorthand may name the method that reads an element or nil
+
+a = b.try &.[]?("simpleText")
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",MethodCall(MemberExpression(Identifier,".",Identifier),BlockPass("&",ImplicitCall(".",IndexName("[","]","?"),ArgumentList(ArgParen,String(StringStart,StringContent,StringEnd),")")))))))
+
+# The same name without the mark, and one inside a block argument
+
+a = b.try &.[]("runs").as_a.map(&.[]("text"))
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",MethodCall(MemberExpression(Identifier,".",Identifier),BlockPass("&",ImplicitCall(ImplicitCall(ImplicitCall(".",IndexName("[","]"),ArgumentList(ArgParen,String(StringStart,StringContent,StringEnd),")")),".",Identifier),".",Identifier,ArgumentList(ArgParen,BlockPass("&",ImplicitCall(".",IndexName("[","]"),ArgumentList(ArgParen,String(StringStart,StringContent,StringEnd),")"))),")")))))))
+
