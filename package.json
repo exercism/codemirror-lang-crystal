@@ -28,7 +28,7 @@
     "build-debug": "NODE_OPTIONS=--max-old-space-size=8192 lezer-generator src/crystal.grammar --names -o src/parser.js && cm-buildhelper src/crystal.ts",
     "prepare": "npm run build",
     "test": "npm run build && node --test \"test/*.test.ts\"",
-    "corpus": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
+    "measure": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
     "fuzz": "npm run build && node ../lezer-survey/src/cli.ts fuzz",
     "gaps": "npm run build && node ../lezer-survey/src/cli.ts gaps --group parent"
   },
