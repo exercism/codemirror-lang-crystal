@@ -166,3 +166,77 @@ a = b.try &.[]("runs").as_a.map(&.[]("text"))
 
 Program(ExpressionStatement(Assignment(Identifier,"=",MethodCall(MemberExpression(Identifier,".",Identifier),BlockPass("&",ImplicitCall(ImplicitCall(ImplicitCall(".",IndexName("[","]"),ArgumentList(ArgParen,String(StringStart,StringContent,StringEnd),")")),".",Identifier),".",Identifier,ArgumentList(ArgParen,BlockPass("&",ImplicitCall(".",IndexName("[","]"),ArgumentList(ArgParen,String(StringStart,StringContent,StringEnd),")"))),")")))))))
 
+
+# a symbol a macro names whole
+
+getter :{{property.id}}
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,Symbol(":",MacroExpression(MacroExpStart,ExpressionStatement(MemberExpression(Identifier,".",Identifier)),MacroExpEnd)))))
+
+# a name a macro spells out, and the return type behind it
+
+def {{name.id}}? : Bool
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(MacroName(MacroExpression(MacroExpStart,ExpressionStatement(MemberExpression(Identifier,".",Identifier)),MacroExpEnd),TypeQuestion)),ReturnType(TypeColon,TypeName(Constant)),BodyWithRescue,end))
+
+# a setter a macro names
+
+def {{name.id}}=(value)
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(MacroName(MacroExpression(MacroExpStart,ExpressionStatement(MemberExpression(Identifier,".",Identifier)),MacroExpEnd),"=")),ParameterList(ParamParen,Parameter(ParameterName(Identifier)),")"),BodyWithRescue,end))
+
+# a spliced name with a return type
+
+def to_{{type.id}}(v) : Int32
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(SplicedName(Identifier,SplicedMacro(SplicedMacroStart,ExpressionStatement(MemberExpression(Identifier,".",Identifier)),MacroExpEnd))),ParameterList(ParamParen,Parameter(ParameterName(Identifier)),")"),ReturnType(TypeColon,TypeName(Constant)),BodyWithRescue,end))
+
+# a macro behind the shorthand dot
+
+case x
+when .{{a}}
+  1
+end
+
+==>
+
+Program(ExpressionStatement(CaseStatement(case,Identifier,WhenClause(when,ImplicitCall(".",MacroExpression(MacroExpStart,ExpressionStatement(Identifier),MacroExpEnd)),Body(ExpressionStatement(Integer))),end)))
+
+# the named arguments a macro hands on
+
+f({{**options}})
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,MacroExpression(MacroExpStart,DoubleSplat(Identifier),MacroExpEnd),")"))))
+
+# a fresh macro variable given a type
+
+begin
+rescue %ex : Foo
+end
+
+==>
+
+Program(ExpressionStatement(BeginStatement(begin,BodyWithRescue(RescueClause(RescueWord,TypeDeclaration(MacroVariable,TypeColon,TypeName(Constant)),Body)),end)))
+
+# a block parameter named after a word the language spells out
+
+a.each do |when|
+end
+
+==>
+
+Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(DoBlock(do,BlockParameters("|",ParameterName(when),BlockParamsEnd),BodyWithRescue,end)))))
+

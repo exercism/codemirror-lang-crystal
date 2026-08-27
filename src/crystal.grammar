@@ -164,7 +164,7 @@ SingletonMethodDefinition {
 // a macro spliced into the middle of it is not one of these: `def v{{n}}?` is
 // the name of the method rather than what it is defined on.
 singletonTarget {
-  kw<"self"> | Constant | Identifier | InstanceVariable | MacroExpression
+  kw<"self"> | Constant | Identifier | InstanceVariable | MacroExpression | SplicedName
 }
 
 MacroDefinition {
@@ -175,11 +175,15 @@ ReturnType { TypeColon type }
 
 Forall { ekw<"forall"> Constant ("," Constant)* }
 
-MethodName { callName | SetterName | operatorMethodName | MacroName }
+MethodName { callName | SetterName | operatorMethodName | MacroName | splicedMethodName }
+
+// A name with a macro spliced into the middle of it ends the same ways a plain
+// one does: `def v{{v.id}}?` asks a question and `def {{name.id}}=(value)` sets.
+splicedMethodName { SplicedName (TypeQuestion | !assign "=")? }
 
 // A name a macro spells out may end in the question mark the method it
 // defines is asked for by.
-MacroName { MacroExpression TypeQuestion? }
+MacroName { MacroExpression (TypeQuestion | !assign "=")? }
 
 callName { Identifier | Constant | keywordName }
 
@@ -494,9 +498,13 @@ MemberExpression {
 
 ImplicitCall {
   "." "[" argument ("," argument)* LastComma? "]" IndexQuestion? |
-  "." (callName | operatorMethodName) implicitTail |
-  ImplicitCall !member "." (callName | operatorMethodName) implicitTail
+  "." implicitName implicitTail |
+  ImplicitCall !member "." implicitName implicitTail
 }
+
+// A macro names the method as readily behind the shorthand dot as anywhere
+// else: `when .{{ivar.name}}?` asks the value one question per variable.
+implicitName { callName | operatorMethodName | MacroExpression | SplicedName }
 
 // A call that took command arguments cannot also take a block, because the
 // arguments would have swallowed the one it was written with.
@@ -586,7 +594,14 @@ DoBlock { kw<"do"> BlockParameters? BodyWithRescue kw<"end"> }
 
 BlockParameters { "|" (blockParameter ("," blockParameter)*)? LastComma? BlockParamsEnd }
 
-blockParameter { DestructuredParameter | SplatParameter | Parameter | Underscore }
+blockParameter {
+  DestructuredParameter | SplatParameter | Parameter | BlockParameterWord | Underscore
+}
+
+// A block names its parameters after what they hold, and what they hold is
+// sometimes a word the language spells out: `node.whens.each do |when|` walks
+// the branches of a case.
+BlockParameterWord[@name=ParameterName] { keywordName }
 
 // `->(x : Int32) { x }` is a proc and `->foo(Int32)` is a pointer to a method
 // that already exists.
@@ -645,7 +660,7 @@ TypeDeclaration { typeTarget !assign TypeColon type (!assign "=" expression)? }
 
 typeTarget {
   Identifier | InstanceVariable | ClassVariable | GlobalVariable | Constant |
-  MacroExpression | FieldName
+  MacroExpression | MacroVariable | FieldName
 }
 
 SplatExpression { "*" !unary expression }
@@ -699,7 +714,9 @@ RescueModifier { expression !rescueMod ModRescue expression }
 
 Interpolation { InterpolationStart statement* "}" }
 
-MacroExpression { MacroExpStart statement* MacroExpEnd }
+// What a macro hands on is as often a piece of a call as a whole one, and
+// `@[HTTP::Param({{**options}})]` hands on the named arguments alone.
+MacroExpression { MacroExpStart (DoubleSplat | statement*) MacroExpEnd }
 
 // A macro may splice a piece into the middle of a name: `Int{{n}}` is one type
 // per size, and `int{{bits}}` the method that reads one. The opening brace is
@@ -707,9 +724,13 @@ MacroExpression { MacroExpStart statement* MacroExpEnd }
 // difference between it and a macro standing on its own.
 SplicedName { (Constant | Identifier) SplicedMacro }
 
-SplicedMacro { SplicedMacroStart statement* MacroExpEnd }
+SplicedMacro { SplicedMacroStart (DoubleSplat | statement*) MacroExpEnd }
 
-Symbol { SymbolLiteral | QuotedSymbol }
+Symbol { SymbolLiteral | QuotedSymbol | symbolMacro }
+
+// A macro may name the symbol whole, and `getter :{{property.id}}` declares one
+// reader per property.
+symbolMacro { SymbolMacroStart MacroExpression }
 
 kw<term> { @specialize[@name={term}]<identifier, term> }
 
@@ -733,7 +754,7 @@ keywordName {
 @external tokens lineMarks from "./tokens" { pathContinues, sameLine }
 
 @external tokens macros from "./tokens" {
-  MacroControl, MacroExpStart, MacroExpEnd, SplicedMacroStart
+  MacroControl, MacroExpStart, MacroExpEnd, SplicedMacroStart, SymbolMacroStart[@name=":"]
 }
 
 @external tokens assembly from "./tokens" { AsmBody }

@@ -4,6 +4,7 @@ import {
   MacroControl,
   MacroExpStart,
   SplicedMacroStart,
+  SymbolMacroStart,
   MacroExpEnd,
   AsmBody,
   Heredoc,
@@ -177,9 +178,19 @@ export const macros = new ExternalTokenizer((input: InputStream, stack: Stack) =
   // Nothing here reads anything that does not begin with one of four
   // characters, and three quarters of a file is made of the rest.
   const first = input.next
-  if (first != Ch.BraceL && first != Ch.BraceR &&
+  if (first != Ch.BraceL && first != Ch.BraceR && first != Ch.Colon &&
       first != Ch.At && first != Ch.Backslash) return
   if (stack.canShift(StringContent)) return
+
+  // A macro may name a symbol whole, and `getter :{{property.id}}` declares one
+  // reader per property. The colon is the symbol's, so it is handed over on its
+  // own and the macro follows it.
+  if (input.next == Ch.Colon) {
+    if (input.peek(1) != Ch.BraceL || input.peek(2) != Ch.BraceL ||
+        !stack.canShift(SymbolMacroStart)) return
+    input.advance()
+    return input.acceptToken(SymbolMacroStart)
+  }
 
   if (input.next == Ch.BraceR && input.peek(1) == Ch.BraceR && stack.canShift(MacroExpEnd)) {
     input.advance(2)
@@ -860,6 +871,9 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
       after == Ch.EOF || after == Ch.Newline || after == Ch.ParenR || after == Ch.BracketR ||
       after == Ch.BraceR || after == Ch.Comma || after == Ch.Semicolon || after == Ch.Pipe ||
       after == Ch.Dot || after == Ch.BraceL ||
+      // `def {{name.id}}? : Bool` puts the mark on a name a macro spells out,
+      // and the colon behind it opens the return type.
+      (after == Ch.Colon && input.peek(pos + 1) != Ch.Colon) ||
       (after == Ch.Dash && input.peek(pos + 1) == Ch.Greater) ||
       (after == Ch.Equals && input.peek(pos + 1) != Ch.Equals) ||
       followsAType(input, pos)
