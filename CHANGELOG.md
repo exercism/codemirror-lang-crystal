@@ -1,3 +1,20 @@
+## 0.5.0 (2026-08-27)
+
+### The corpus has a sieve
+
+`npm run clean` puts every file to `crystal tool format --check` through
+`tools/crystal-oracle.sh`, and moves out the 55 it reports a syntax error on.
+Nothing else it says counts: a file that parses and is spelled some other way
+than the formatter spells it is Crystal, and turning it down would be a house
+style deciding what the language is.
+
+Crystal parses a macro body without expanding it, so it turns down far less
+than a compiler would. That is the right side to err on here, because what a
+macro builds depends on the rest of the program and a highlighter has one file.
+
+18 998 files: 96.32% clean, where the same grammar read 96.19% of the corpus
+before the sieve.
+
 ## 0.4.0 (2026-08-27)
 
 ### The grammar learned
