@@ -1,4 +1,32 @@
-# @codincod/codemirror-lang-crystal [![NPM version](https://img.shields.io/npm/v/@codincod/codemirror-lang-crystal.svg)](https://www.npmjs.org/package/@codincod/codemirror-lang-crystal)
+# @exercism/codemirror-lang-crystal [![NPM version](https://img.shields.io/npm/v/@exercism/codemirror-lang-crystal.svg)](https://www.npmjs.org/package/@exercism/codemirror-lang-crystal)
+
+## This fork
+
+This is Exercism's fork of
+[`@codincod/codemirror-lang-crystal`](https://codeberg.org/reeven/codemirror-lang-crystal)
+by CodinCod, released under the MIT license. Exercism uses it in the Crystal
+editor on [exercism.org](https://exercism.org). Our changes live on the
+`exercism` branch, and are published as `@exercism/codemirror-lang-crystal`.
+
+The fork adds completion to the package:
+
+- Keywords, the top-level methods and macros (such as `puts`, `getter` and
+  `record`), and the common standard library types.
+- Snippets for methods, constructors, classes, structs, modules, enums,
+  records, conditionals, loops, `case`, `begin` and `rescue`, blocks and procs.
+- The names declared in the file. A local variable or parameter is offered in
+  the scope that declares it, once it has been declared. Methods, types,
+  constants, enum members and the methods made by `getter`, `property` and
+  `record` are offered everywhere. After `@`, the instance variables of the
+  surrounding type are offered.
+- The common methods of the standard library types, after a `.`.
+
+Nothing is offered inside strings, comments, characters or symbols. Code inside
+`#{...}` is completed like any other code.
+
+The fork also parses `a !~ /x/`, a `when :-` that follows another branch, and a
+method parameter with a bare proc type (`fn : Acc, T -> Acc`).
+
 
 [ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-crystal/src/branch/master/CHANGELOG.md) ]
 
@@ -16,7 +44,7 @@ This code is released under an
 
 ```javascript
 import {EditorView, basicSetup} from "codemirror"
-import {crystal} from "@codincod/codemirror-lang-crystal"
+import {crystal} from "@exercism/codemirror-lang-crystal"
 
 const view = new EditorView({
   parent: document.body,

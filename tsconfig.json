@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "noEmitOnError": true
   },
-  "include": ["src/ruby.ts", "src/tokens.ts", "src/parser.d.ts", "src/parser.terms.d.ts"]
+  "include": ["src/crystal.ts", "src/complete.ts", "src/tokens.ts", "src/parser.d.ts", "src/parser.terms.d.ts"]
 }

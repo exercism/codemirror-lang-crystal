@@ -10,7 +10,8 @@ import {
   TreeIndentContext
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
-import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {CompletionSource} from "@codemirror/autocomplete"
+import {keywordSource, memberMethodSource, localCompletionSource, snippets} from "./complete.js"
 
 // A Crystal body is opened by a word and closed by `end`, so there is no
 // bracket to hang the indentation on. What decides it is the first word of the
@@ -134,54 +135,19 @@ export const crystalLanguage = LRLanguage.define({
   }
 })
 
-const keywords = (
-  "abstract alias annotation as asm begin break case class def do else elsif end ensure " +
-  "enum extend false for forall fun if in include instance_sizeof is_a? lib macro module " +
-  "next nil of offsetof out pointerof private protected require rescue return select self " +
-  "sizeof struct super then true type typeof uninitialized union unless until verbatim " +
-  "when while with yield getter setter property record puts pp raise spawn"
-)
-  .split(" ")
-  .map(label => ({label, type: "keyword"}))
+/// Autocompletion for Crystal's keywords, snippets and the parts of the
+/// standard library that are used often enough to be worth proposing.
+export const crystalCompletion: CompletionSource = keywordSource
 
-// The types somebody reaches for without looking them up, which is the half of
-// the standard library worth proposing.
-const types = [
-  "Array", "Bool", "Bytes", "Channel", "Char", "Class", "Comparable", "Deque", "Dir",
-  "Enumerable", "Exception", "File", "Float", "Float32", "Float64", "Hash", "IO", "Indexable",
-  "Int", "Int8", "Int16", "Int32", "Int64", "Int128", "Iterator", "JSON", "Math", "Mutex",
-  "NamedTuple", "Nil", "Number", "Object", "Path", "Pointer", "Proc", "Process", "Random",
-  "Range", "Reference", "Regex", "Set", "Slice", "StaticArray", "String", "StringBuilder",
-  "Struct", "Symbol", "Time", "Tuple", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
-  "URI", "Value", "Void", "YAML",
-  "ArgumentError", "DivisionByZeroError", "IndexError", "KeyError", "NilAssertionError",
-  "NotImplementedError", "OverflowError", "RuntimeError", "TypeCastError"
-].map(label => ({label, type: "class"}))
-
-const methods = [
-  "abs", "all?", "any?", "as", "as?", "at", "chars", "chomp", "compact", "count", "dup",
-  "each", "each_with_index", "each_with_object", "empty?", "find", "first", "flat_map",
-  "flatten", "gsub", "includes?", "index", "inspect", "join", "keys", "last", "map",
-  "map_with_index", "max", "max_by", "min", "min_by", "new", "nil?", "not_nil!", "partition",
-  "pop", "push", "reduce", "reject", "responds_to?", "reverse", "select", "shift", "size",
-  "sort", "sort_by", "split", "strip", "sum", "to_a", "to_f", "to_h", "to_i", "to_json",
-  "to_s", "to_slice", "to_unsafe", "try", "uniq", "unshift", "upcase", "values", "zip"
-].map(label => ({label, type: "method"}))
-
-/// Autocompletion for Crystal's keywords and the parts of the standard library
-/// that are reached for often enough to be worth proposing.
-export const crystalCompletion: CompletionSource = completeFromList([
-  ...keywords,
-  ...types,
-  ...methods
-])
-
-/// Crystal language support, with completion for keywords and the standard
-/// library.
+/// Crystal language support, with completion for keywords, snippets, the
+/// standard library and the names declared in the file.
 export function crystal() {
   return new LanguageSupport(crystalLanguage, [
-    crystalLanguage.data.of({autocomplete: crystalCompletion})
+    crystalLanguage.data.of({autocomplete: keywordSource}),
+    crystalLanguage.data.of({autocomplete: memberMethodSource}),
+    crystalLanguage.data.of({autocomplete: localCompletionSource})
   ])
 }
 
+export {localCompletionSource, snippets}
 export {parser}
