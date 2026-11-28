@@ -240,3 +240,33 @@ end
 
 Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(DoBlock(do,BlockParameters("|",ParameterName(when),BlockParamsEnd),BodyWithRescue,end)))))
 
+
+# a match that fails is one operator
+
+a !~ /x/
+
+==>
+
+Program(ExpressionStatement(BinaryExpression(Identifier,MatchOp,Regex(RegexStart,StringContent,RegexEnd))))
+
+# a when that matches an operator symbol follows a body
+
+case op
+when :+
+  1
+when :-
+  2
+end
+
+==>
+
+Program(ExpressionStatement(CaseStatement(case,Identifier,WhenClause(when,Symbol(SymbolLiteral),Body(ExpressionStatement(Integer))),WhenClause(when,Symbol(SymbolLiteral),Body(ExpressionStatement(Integer))),end)))
+
+# a method parameter may take a bare proc type
+
+def fold(list : Array(T), fn : _, T -> _, last = 1)
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),ParameterList(ParamParen,Parameter(ParameterName(Identifier),TypeColon,GenericType(TypeName(Constant),TypeParen,TypeName(Constant),")")),",",Parameter(ParameterName(Identifier),TypeColon,BareProcType(UnderscoreType(Underscore(Underscore)),TypeComma,TypeName(Constant),"->",UnderscoreType(Underscore(Underscore)))),",",Parameter(ParameterName(Identifier),"=",Integer),")"),BodyWithRescue,end))

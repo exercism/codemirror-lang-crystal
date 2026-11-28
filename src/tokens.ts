@@ -730,8 +730,9 @@ function declaresAType(input: InputStream, pos: number) {
   let at = pos
   while (input.peek(at) == Ch.Space || input.peek(at) == Ch.Tab) at++
   if (at == pos || input.peek(at) != Ch.Colon || input.peek(at + 1) == Ch.Colon) return false
-  const after = input.peek(at + 1)
-  return isSpace(after) || startsType(after)
+  // Crystal wants a space after the colon too. Without that rule `when :-`
+  // would read as a field called `when` with a proc type.
+  return isSpace(input.peek(at + 1))
 }
 
 function followsAnArrow(input: InputStream) {
@@ -747,6 +748,8 @@ function continuesAnOperator(input: InputStream) {
   const ch = input.next, next = input.peek(1)
   if (next == Ch.Equals && input.peek(2) != Ch.Equals && input.peek(2) != Ch.Tilde) return true
   if (ch == Ch.Slash && next == Ch.Slash) return true
+  // `a !~ /x/` asks whether the text fails to match. `!~` is one operator.
+  if (ch == Ch.Bang && next == Ch.Tilde) return true
   if (ch == Ch.Star && next == Ch.Star) return input.peek(2) == Ch.Equals
   if (ch == Ch.Amp) {
     if (next == Ch.Amp) return true
@@ -785,6 +788,25 @@ function closesAfter(input: InputStream) {
 // A type may begin with a constant, a brace, a parenthesis, an underscore, a
 // splat, the arrow of a proc or the colons of a rooted path. A hash key may
 // begin with none of them.
+// A method's parameter may take a proc type written bare, as in
+// `def fold(list, fn : Acc, T -> Acc)`. The comma belongs to the type only if
+// an arrow follows before the parameter ends, and Crystal looks ahead the same
+// way to tell it from the comma before the next parameter.
+function arrowAhead(input: InputStream, start: number) {
+  let depth = 0
+  for (let pos = start; pos < start + 400; pos++) {
+    const ch = input.peek(pos)
+    if (ch == Ch.EOF || ch == Ch.Newline) return false
+    if (ch == Ch.ParenL || ch == Ch.BraceL || ch == Ch.BracketL) depth++
+    else if (ch == Ch.ParenR || ch == Ch.BraceR || ch == Ch.BracketR) {
+      if (depth == 0) return false
+      depth--
+    } else if (depth == 0 && ch == Ch.Dash && input.peek(pos + 1) == Ch.Greater) return true
+    else if (depth == 0 && ch == Ch.Equals && input.peek(pos + 1) != Ch.Greater) return false
+  }
+  return false
+}
+
 function startsType(ch: number) {
   return (
     (ch >= Ch.UpperA && ch <= Ch.UpperZ) ||
@@ -914,7 +936,7 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
   if (input.next == Ch.Comma && stack.canShift(TypeComma)) {
     let pos = 1
     while (isSpace(input.peek(pos))) pos++
-    if (startsType(input.peek(pos))) {
+    if (startsType(input.peek(pos)) && arrowAhead(input, pos)) {
       input.advance()
       return input.acceptToken(TypeComma)
     }

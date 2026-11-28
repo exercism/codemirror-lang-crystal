@@ -218,7 +218,7 @@ MacroParameter {
 // known by inside the method, and an instance variable stands in for both a
 // parameter and the assignment that would have followed it.
 Parameter {
-  Annotation* ExternalName? ParameterName (TypeColon type)? (!assign "=" expression)?
+  Annotation* ExternalName? ParameterName (TypeColon (BareProcType | type))? (!assign "=" expression)?
 }
 
 ParameterName { Identifier | InstanceVariable | ClassVariable }
