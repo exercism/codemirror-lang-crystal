@@ -40,6 +40,12 @@ platform, where it colours the editor people solve puzzles in.
 This code is released under an
 [MIT license](https://codeberg.org/reeven/codemirror-lang-crystal/src/branch/master/LICENSE).
 
+## Install
+
+```
+npm install @exercism/codemirror-lang-crystal
+```
+
 ## Usage
 
 ```javascript
@@ -72,17 +78,6 @@ Measured against the Crystal compiler, its standard library and the shards
 people depend on, 18998 files and 65 MiB, 96.32% parse with no error node. What
 is left is a long tail: no shape in it costs more than a handful of files, and
 the ones worth naming are under *What the tree does not say* below.
-
-`npm run clean` sifts the corpus with Crystal's own formatter.
-`crystal tool format --check` parses a file and says whether the text it would
-write back differs from what it read; a file it cannot parse is reported as a
-syntax error, and that is the only answer `tools/crystal-oracle.sh` asks for. A
-file that parses and is spelled some other way than the formatter spells it is
-Crystal, and turning it down would be a house style deciding what the language
-is. 55 files went, and the figure moved from 96.19%: Crystal parses a macro
-body without expanding it, so it turns down far less than a compiler would,
-which is the right side to err on when the grammar has one file and the macro
-needs the program.
 
 ## Crystal is not Ruby
 
@@ -229,3 +224,18 @@ Crystal has any use for a tree of it.
 an expression around a spliced operator. A name may be spliced into and a
 method may be named by a macro, but an infix position asks the grammar to take
 the macro's word for what binds to what.
+
+## Building and testing
+
+The package uses pnpm.
+
+```
+pnpm install     # installs the dependencies and builds the package into dist/
+pnpm run build   # generates the parser if the grammar changed, then builds
+pnpm test        # builds, then runs the tests
+pnpm run rebuild # generates the parser from scratch, then builds
+```
+
+Generating the parser takes about 6 minutes and 8 GB of memory. The build
+script gives Node that much, and skips the step if `src/parser.js` is newer than
+the grammar.
