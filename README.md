@@ -232,7 +232,7 @@ The package uses pnpm.
 ```
 pnpm install     # installs the dependencies and builds the package into dist/
 pnpm run build   # generates the parser if the grammar changed, then builds
-pnpm test        # builds, then runs the tests
+pnpm test        # builds the package, then runs the tests
 pnpm run rebuild # generates the parser from scratch, then builds
 ```
 
