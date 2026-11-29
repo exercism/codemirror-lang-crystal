@@ -1,3 +1,11 @@
+## 1.0.0
+
+This is Exercism's first release of the package, published as
+`@exercism/codemirror-lang-crystal`. It adds completion of keywords, standard
+library types and their methods, snippets and the names declared in the file,
+and parses `!~`, a `when :-` branch after another `when` branch, and bare proc
+types on parameters.
+
 ## 0.5.0 (2026-08-27)
 
 ### The corpus has a sieve
