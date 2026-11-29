@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-crystal",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "Crystal language support for the CodeMirror code editor, with completion, as used on Exercism",
   "keywords": [
     "editor",
@@ -21,7 +21,7 @@
   "sideEffects": false,
   "files": [
     "dist",
-    "src"
+    "CHANGELOG.md"
   ],
   "scripts": {
     "parser": "test src/parser.js -nt src/crystal.grammar || NODE_OPTIONS=--max-old-space-size=8192 lezer-generator src/crystal.grammar -o src/parser.js",
@@ -29,11 +29,7 @@
     "rebuild": "rm -rf dist src/parser.js src/parser.terms.js && npm run build",
     "build-debug": "NODE_OPTIONS=--max-old-space-size=8192 lezer-generator src/crystal.grammar --names -o src/parser.js && cm-buildhelper src/crystal.ts",
     "prepare": "npm run build",
-    "test": "npm run build && node --test \"test/*.test.ts\"",
-    "measure": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
-    "fuzz": "npm run build && node ../lezer-survey/src/cli.ts fuzz",
-    "gaps": "npm run build && node ../lezer-survey/src/cli.ts gaps --group parent",
-    "clean": "node ../lezer-survey/src/cli.ts clean ../crystal-corpus --oracle \"$PWD/tools/crystal-oracle.sh {}\" --reject \"crystal: shape error\" --jobs 8"
+    "test": "npm run build && node --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.0.0",
@@ -51,6 +47,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/exercism/codemirror-lang-crystal"
+  },
+  "bugs": {
+    "url": "https://github.com/exercism/codemirror-lang-crystal/issues"
   },
   "publishConfig": {
     "access": "public"
