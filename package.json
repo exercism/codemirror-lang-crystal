@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-crystal",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Crystal language support for the CodeMirror code editor, with completion, as used on Exercism",
   "keywords": [
     "editor",
@@ -47,7 +47,7 @@
   "homepage": "https://github.com/exercism/codemirror-lang-crystal",
   "repository": {
     "type": "git",
-    "url": "https://github.com/exercism/codemirror-lang-crystal"
+    "url": "git+https://github.com/exercism/codemirror-lang-crystal.git"
   },
   "bugs": {
     "url": "https://github.com/exercism/codemirror-lang-crystal/issues"
