@@ -1,44 +1,14 @@
 # @exercism/codemirror-lang-crystal [![NPM version](https://img.shields.io/npm/v/@exercism/codemirror-lang-crystal.svg)](https://www.npmjs.org/package/@exercism/codemirror-lang-crystal)
 
-## This fork
-
-This is Exercism's fork of
-[`@codincod/codemirror-lang-crystal`](https://codeberg.org/reeven/codemirror-lang-crystal)
-by CodinCod, released under the MIT license. Exercism uses it in the Crystal
-editor on [exercism.org](https://exercism.org). Our changes are on the
-`main` branch, and are published as `@exercism/codemirror-lang-crystal`.
-
-The fork adds completion to the package:
-
-- Keywords, the top-level methods and macros (such as `puts`, `getter` and
-  `record`), and the common standard library types.
-- Snippets for methods, constructors, classes, structs, modules, enums,
-  records, conditionals, loops, `case`, `begin` and `rescue`, blocks and procs.
-- The names declared in the file. A local variable or parameter is offered in
-  the scope that declares it, once it has been declared. Methods, types,
-  constants, enum members and the methods made by `getter`, `property` and
-  `record` are offered everywhere. After `@`, the instance variables of the
-  surrounding type are offered.
-- The common methods of the standard library types, after a `.`.
-
-Nothing is offered inside strings, comments, characters or symbols. Code inside
-`#{...}` is completed like any other code.
-
-The fork also parses `a !~ /x/`, a `when :-` branch that comes after another `when` branch, and a
-method parameter with a bare proc type (`fn : Acc, T -> Acc`).
-
-
-[ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-crystal/src/branch/master/CHANGELOG.md) ]
+[ [**CHANGELOG**](CHANGELOG.md) ]
 
 This package implements Crystal language support for the
 [CodeMirror](https://codemirror.net/) code editor, using a
 [Lezer](https://lezer.codemirror.net/) grammar written for this package.
 
-Written in part for [CodinCod](https://codincod.com/), a competitive coding
-platform, where it colours the editor people solve puzzles in.
+Exercism uses this package in the Crystal editor on [exercism.org](https://exercism.org).
 
-This code is released under an
-[MIT license](https://codeberg.org/reeven/codemirror-lang-crystal/src/branch/master/LICENSE).
+This code is released under an [MIT license](LICENSE).
 
 ## Install
 
@@ -67,12 +37,32 @@ end
 })
 ```
 
+## Completion
+
+Completion offers:
+
+- Keywords, the top-level methods and macros (such as `puts`, `getter` and
+  `record`), and the common standard library types.
+- Snippets for methods, constructors, classes, structs, modules, enums,
+  records, conditionals, loops, `case`, `begin` and `rescue`, blocks and procs.
+- The names declared in the file. A local variable or parameter is offered in
+  the scope that declares it, once it has been declared. Methods, types,
+  constants, enum members and the methods made by `getter`, `property` and
+  `record` are offered everywhere. After `@`, the instance variables of the
+  surrounding type are offered.
+- The common methods of the standard library types, after a `.`.
+
+Nothing is offered inside strings, comments, characters or symbols. Code inside
+`#{...}` is completed like any other code.
+
 ## Coverage
 
 Crystal 1.x. The type language, macros, `lib` bindings and the whole of the
 Ruby-shaped surface underneath them: heredocs, percent literals with any
 delimiter, operator methods, `begin` blocks with their rescue and ensure, and
-blocks in both spellings.
+blocks in both spellings. The grammar also reads `a !~ /x/`, a `when :-`
+branch that comes after another `when` branch, and a method parameter with a
+bare proc type (`fn : Acc, T -> Acc`).
 
 Measured against the Crystal compiler, its standard library and the shards
 people depend on, 18998 files and 65 MiB, 96.32% parse with no error node. What
@@ -239,3 +229,8 @@ pnpm run rebuild # generates the parser from scratch, then builds
 Generating the parser takes about 6 minutes and 8 GB of memory. The build
 script gives Node that much, and skips the step if `src/parser.js` is newer than
 the grammar.
+
+## Contributing
+
+Please read about how to [contribute to Exercism](https://exercism.org/docs/building).
+Be sure to read the Exercism [Code of Conduct](https://exercism.org/docs/using/legal/code-of-conduct).
