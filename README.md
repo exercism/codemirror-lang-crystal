@@ -5,8 +5,8 @@
 This is Exercism's fork of
 [`@codincod/codemirror-lang-crystal`](https://codeberg.org/reeven/codemirror-lang-crystal)
 by CodinCod, released under the MIT license. Exercism uses it in the Crystal
-editor on [exercism.org](https://exercism.org). Our changes live on the
-`exercism` branch, and are published as `@exercism/codemirror-lang-crystal`.
+editor on [exercism.org](https://exercism.org). Our changes are on the
+`main` branch, and are published as `@exercism/codemirror-lang-crystal`.
 
 The fork adds completion to the package:
 
@@ -24,7 +24,7 @@ The fork adds completion to the package:
 Nothing is offered inside strings, comments, characters or symbols. Code inside
 `#{...}` is completed like any other code.
 
-The fork also parses `a !~ /x/`, a `when :-` that follows another branch, and a
+The fork also parses `a !~ /x/`, a `when :-` branch that comes after another `when` branch, and a
 method parameter with a bare proc type (`fn : Acc, T -> Acc`).
 
 
