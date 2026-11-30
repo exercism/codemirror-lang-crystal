@@ -1,3 +1,7 @@
+## 1.0.2
+
+Only the line that opens a block has a fold arrow.
+
 ## 1.0.1
 
 The README is restructured. This release is the first published from GitHub Actions, with npm provenance.

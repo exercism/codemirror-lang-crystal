@@ -37,7 +37,7 @@ const foldable =
   "StructDefinition ModuleDefinition EnumDefinition AnnotationDefinition " +
   "LibDefinition UnionDefinition FunDefinition IfStatement UnlessStatement " +
   "WhileStatement UntilStatement CaseStatement SelectStatement BeginStatement " +
-  "DoBlock Body BodyWithRescue LibBody"
+  "DoBlock"
 
 export const crystalLanguage = LRLanguage.define({
   name: "crystal",

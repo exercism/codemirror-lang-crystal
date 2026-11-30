@@ -9,7 +9,7 @@ import assert from "node:assert"
 import {crystal, crystalLanguage} from "../dist/index.js"
 import {highlightTree, tagHighlighter, tags as t} from "@lezer/highlight"
 import {EditorState} from "@codemirror/state"
-import {getIndentation, foldable} from "@codemirror/language"
+import {getIndentation, foldable, ensureSyntaxTree} from "@codemirror/language"
 
 const probe = tagHighlighter([
   {tag: t.controlKeyword, class: "controlKeyword"},
@@ -159,4 +159,49 @@ test("a body folds", () => {
   const state = EditorState.create({doc: code, extensions: [crystal()]})
   const range = foldable(state, 0, code.indexOf("\n"))
   assert.ok(range, "the body should be foldable")
+})
+
+test("only the line that opens a block has a fold", () => {
+  const code = `class Robot
+  MODEL = 7
+  SERIES = 2
+
+  def turn(side : Int32)
+    @heading = side
+    @moves = 1
+  end
+
+  def step(size : Int32)
+    if size > 2
+      speed = size
+      speed *= 2
+    else
+      speed = 1
+      speed *= 3
+    end
+    speed.times do |n|
+      @moves = n
+      @heading = n
+    end
+    speed
+  rescue ArgumentError
+    size = 0
+    raise
+  end
+end
+
+lib LibC
+  fun rand : Int32
+  fun srand(seed : UInt32)
+end
+`
+  const created = EditorState.create({doc: code, extensions: [crystal()]})
+  ensureSyntaxTree(created, code.length, 5000)
+  const state = created.update({}).state
+  const folding: string[] = []
+  for (let i = 1; i <= state.doc.lines; i++) {
+    const line = state.doc.line(i)
+    if (foldable(state, line.from, line.to)) folding.push(line.text.trim())
+  }
+  assert.deepEqual(folding, ["class Robot", "def turn(side : Int32)", "def step(size : Int32)", "if size > 2", "speed.times do |n|", "lib LibC"])
 })
